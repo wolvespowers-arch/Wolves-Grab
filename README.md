@@ -1,28 +1,18 @@
+# Wolves Grab 🐺
 
-# Wolves Grab
-
-**Wolves Grab by WolvesPowers**
-
-Drop the link. Take the media.
-
-Wolves Grab is a media utility platform for downloading permitted public media and processing personal media files.
+**Wolves Grab by WolvesPowers** is a web-based media downloader and editing platform.
 
 ## Features
 
-- Video information lookup
-- Video downloads
-- Audio extraction
-- Photo retrieval where supported
-- Image resizing
-- Image cropping
-- Image compression
-- Image format conversion
-- Video trimming
-- Video resizing
+- Video and audio downloads
+- Video trimming and resizing
 - Video format conversion
-- Audio trimming
-- Audio format conversion
-- Installable web app
+- Audio extraction and trimming
+- Image resizing, cropping and compression
+- Image format conversion
+- Recent activity saved in browser storage
+- Light and dark themes
+- Installable Progressive Web App (PWA)
 
 ## Technology
 
@@ -31,62 +21,11 @@ Wolves Grab is a media utility platform for downloading permitted public media a
 - yt-dlp
 - Pillow
 - FFmpeg
-- Gunicorn
 - HTML, CSS and JavaScript
 
-## Project structure
+## Run locally
 
-```text
-Wolves-Grab/
-├── app.py
-├── requirements.txt
-├── Procfile
-├── README.md
-└── static/
-    ├── index.html
-    ├── style.css
-    ├── script.js
-    ├── manifest.json
-    ├── icon.svg
-    └── sw.js
-```
-
-## Installation
-
-Install dependencies:
+Install the dependencies:
 
 ```bash
 pip install -r requirements.txt
-```
-
-Start the application:
-
-```bash
-python app.py
-```
-
-Open:
-
-http://localhost:5000
-
-## Render deployment
-
-Build command:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start command:
-
-```bash
-gunicorn app:app --timeout 300
-```
-
-## Responsible use
-
-Only download media you own or have permission to save. Respect copyright, privacy and each platform's terms.
-
-## Project
-
-Created by WolvesPowers.
