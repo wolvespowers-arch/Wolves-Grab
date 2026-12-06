@@ -2,15 +2,16 @@ const $ = id => document.getElementById(id);
 const msg = (t, e) => { $("msg").textContent = t; $("msg").className = e ? "err" : ""; if (!e) $("report").hidden = true; };
 const fmt = s => s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
 const getUrl = () => ($("url").value.match(/https?:\/\/\S+/) || [""])[0];
-const OFFLINE = "You're offline. Connect to the internet to find a video.";
+const OFFLINE = "You're offline. Connect to the internet to find a video or photo.";
 const KEY = "wg-history";
 let current = null;
+let captionText = "";
 
 const WAKE = [
   "The server is starting up. The first request can take up to a minute.",
   "Still starting. Thank you for your patience.",
   "Almost ready. Your request is being processed.",
-  "The server is warming up. Your video will load shortly."
+  "The server is warming up. Your result will load shortly."
 ];
 
 function fail(text, url) {
@@ -53,13 +54,101 @@ function addHistory() {
   renderH();
 }
 
+async function copyCaption() {
+  try {
+    await navigator.clipboard.writeText(captionText);
+    msg("Caption copied.");
+  } catch (e) {
+    msg("Couldn't copy automatically. Press and hold the caption to copy it.", true);
+  }
+}
+
+function showPhotos(d, url) {
+  current = { title: d.title || "Photos", url: url };
+  captionText = d.caption || "";
+  document.querySelector("#result .inner").style.display = "none";
+  const prev = $("photos");
+  if (prev) prev.remove();
+  const box = document.createElement("div");
+  box.id = "photos";
+  const count = document.createElement("p");
+  count.className = "pcount";
+  count.textContent = d.photos.length + (d.photos.length === 1 ? " photo found" : " photos found");
+  const grid = document.createElement("div");
+  grid.className = "pgrid";
+  const links = [];
+  d.photos.forEach((src, i) => {
+    const q = "src=" + encodeURIComponent(src) + "&name=photo-" + (i + 1);
+    const fig = document.createElement("figure");
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = "Photo " + (i + 1);
+    img.src = "/api/photo?inline=1&" + q;
+    const a = document.createElement("a");
+    a.href = "/api/photo?" + q;
+    a.textContent = "Save";
+    a.setAttribute("download", "");
+    a.addEventListener("click", () => addHistory());
+    fig.append(img, a);
+    grid.append(fig);
+    links.push(a);
+  });
+  box.append(count, grid);
+  if (d.photos.length > 1) {
+    const all = document.createElement("button");
+    all.id = "pall";
+    all.textContent = "Save all photos";
+    all.onclick = () => links.forEach((a, i) => setTimeout(() => a.click(), i * 700));
+    box.append(all);
+  }
+  if (captionText) {
+    const cb = document.createElement("button");
+    cb.className = "alt";
+    cb.textContent = "Copy caption";
+    cb.onclick = copyCaption;
+    box.append(cb);
+  }
+  $("result").append(box);
+  $("result").style.display = "block";
+  msg("");
+}
+
+function showVideo(d, url) {
+  const oldPhotos = $("photos");
+  if (oldPhotos) oldPhotos.remove();
+  document.querySelector("#result .inner").style.display = "";
+  current = { title: d.title, url: url };
+  const hs = d.heights || [];
+  const q = $("quality");
+  q.innerHTML = "";
+  if (hs.length > 1) {
+    [["best", "Best available"]].concat(hs.map(x => [String(x), x + "p"])).forEach(o => {
+      const op = document.createElement("option");
+      op.value = o[0];
+      op.textContent = o[1];
+      q.append(op);
+    });
+    $("qwrap").hidden = false;
+  } else {
+    $("qwrap").hidden = true;
+  }
+  captionText = d.caption || "";
+  $("cap").hidden = !captionText;
+  $("thumb").src = d.thumbnail || "";
+  $("thumb").style.display = d.thumbnail ? "block" : "none";
+  $("title").textContent = d.title || "Untitled";
+  $("meta").textContent = [d.uploader, fmt(d.duration)].filter(Boolean).join(" • ");
+  $("result").style.display = "block";
+  msg("");
+}
+
 $("go").onclick = async () => {
   const url = getUrl();
-  if (!url) { msg("Paste a video link first.", true); return; }
+  if (!url) { msg("Paste a video or photo link first.", true); return; }
   if (!navigator.onLine) { msg(OFFLINE, true); return; }
   $("result").style.display = "none";
   $("go").disabled = true;
-  msg("Looking up your video...");
+  msg("Looking it up...");
   let wi = 0;
   const wake = setInterval(() => { msg(WAKE[wi % WAKE.length]); wi++; }, 6000);
   try {
@@ -67,13 +156,8 @@ $("go").onclick = async () => {
     clearInterval(wake);
     const d = await r.json();
     if (!r.ok) { fail(d.error, url); return; }
-    current = { title: d.title, url: url };
-    $("thumb").src = d.thumbnail || "";
-    $("thumb").style.display = d.thumbnail ? "block" : "none";
-    $("title").textContent = d.title || "Untitled";
-    $("meta").textContent = [d.uploader, fmt(d.duration)].filter(Boolean).join(" • ");
-    $("result").style.display = "block";
-    msg("");
+    if (d.kind === "photos") showPhotos(d, url);
+    else showVideo(d, url);
   } catch (e) {
     clearInterval(wake);
     if (navigator.onLine) fail("Could not reach the server. Try again.", url);
@@ -88,12 +172,14 @@ const dl = kind => {
   if (!navigator.onLine) { msg(OFFLINE, true); return; }
   addHistory();
   msg("Preparing your file. This can take a moment...");
-  window.location = "/api/download?kind=" + kind + "&url=" + encodeURIComponent(getUrl());
+  const quality = kind === "video" && !$("qwrap").hidden ? $("quality").value : "best";
+  window.location = "/api/download?kind=" + kind + "&quality=" + encodeURIComponent(quality) + "&url=" + encodeURIComponent(getUrl());
   setTimeout(() => msg(""), 6000);
 };
 
 $("dlv").onclick = () => dl("video");
 $("dla").onclick = () => dl("audio");
+$("cap").onclick = copyCaption;
 $("hclear").onclick = () => { saveH([]); renderH(); };
 $("url").addEventListener("keydown", e => { if (e.key === "Enter") $("go").click(); });
 window.addEventListener("offline", () => msg(OFFLINE, true));
@@ -102,7 +188,7 @@ window.addEventListener("online", () => msg(""));
 $("paste").onclick = async () => {
   try {
     const t = await navigator.clipboard.readText();
-    if (!/https?:\/\//.test(t)) { msg("No link found in your clipboard. Copy a video link first.", true); return; }
+    if (!/https?:\/\//.test(t)) { msg("No link found in your clipboard. Copy a video or photo link first.", true); return; }
     $("url").value = t;
     $("go").click();
   } catch (e) {
@@ -111,12 +197,23 @@ $("paste").onclick = async () => {
   }
 };
 
-$("share").onclick = async () => {
-  const data = { title: "Wolves Grab", text: "Free video downloader for TikTok and Instagram.", url: location.origin };
+async function copyAppLink() {
   try {
-    if (navigator.share) await navigator.share(data);
-    else { await navigator.clipboard.writeText(location.origin); msg("Link copied. Send it to your friends."); }
-  } catch (e) {}
+    await navigator.clipboard.writeText(location.origin);
+    msg("Link copied. Paste it in WhatsApp or anywhere.");
+  } catch (e) {
+    msg("Copy this link: " + location.origin);
+  }
+}
+
+$("share").onclick = async () => {
+  const data = { title: "Wolves Grab", text: "Free video and photo downloader for TikTok and Instagram. Try it:", url: location.origin };
+  if (navigator.share) {
+    try { await navigator.share(data); }
+    catch (e) { if (!e || e.name !== "AbortError") copyAppLink(); }
+  } else {
+    copyAppLink();
+  }
 };
 
 function handleShare() {
@@ -152,7 +249,7 @@ const root = document.documentElement;
 const savedTheme = () => { try { return localStorage.getItem("wg-theme"); } catch (e) { return null; } };
 function applyTheme(t) {
   root.setAttribute("data-theme", t);
-  $("theme").textContent = t === "dark" ? "☀ Light" : "☾ Dark";
+  $("themeLabel").textContent = t === "dark" ? "Light" : "Dark";
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.setAttribute("content", t === "dark" ? "#0e1b19" : "#143530");
 }
