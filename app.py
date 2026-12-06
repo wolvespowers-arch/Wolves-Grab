@@ -238,15 +238,28 @@ def info():
             "quiet": True,
             "noplaylist": True
         }) as ydl:
-
             d = ydl.extract_info(url, download=False)
 
-        heights = sorted({
-            int(f["height"])
-            for f in (d.get("formats") or [])
-            if f.get("height")
-            and f.get("vcodec") != "none"
-        }, reverse=True)
+        heights = set()
+
+        for f in (d.get("formats") or []):
+            if f.get("vcodec") == "none":
+                continue
+
+            height = f.get("height")
+
+            if not height:
+                resolution = str(f.get("resolution") or "")
+                match = re.search(r"x(\d{3,4})$", resolution)
+                if match:
+                    height = match.group(1)
+
+            try:
+                height = int(height)
+                if height > 0:
+                    heights.add(height)
+            except (TypeError, ValueError):
+                continue
 
         return jsonify(
             kind="video",
@@ -255,7 +268,7 @@ def info():
             duration=d.get("duration"),
             uploader=d.get("uploader"),
             caption=d.get("description") or d.get("title") or "",
-            heights=heights
+            heights=sorted(heights, reverse=True)
         )
 
     except Exception:
@@ -368,7 +381,7 @@ def download():
         if not files:
             raise Exception("No downloaded file found")
 
-        path = files[0]
+        path = max(files, key=os.path.getsize)
 
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -389,5 +402,5 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=int(os.environ.get("PORT", 5000))
-            )
-        
+    )
+    
