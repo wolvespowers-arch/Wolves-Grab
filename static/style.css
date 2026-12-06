@@ -9,10 +9,13 @@ main{max-width:720px;margin:0 auto}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px}
 .brand{font:800 1.4rem/1.1 "Big Shoulders Display","Arial Narrow",sans-serif}
 .by{display:block;font:400 .85rem "Public Sans",system-ui,sans-serif;color:var(--soft);margin-top:4px}
-.actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
-.tool{display:flex;align-items:center;gap:8px;min-width:116px;padding:5px 16px 5px 5px;border-radius:999px;border:2px solid var(--pine);background:var(--card);color:var(--pine);font-size:.85rem;font-weight:700;text-align:left}
-.tool .ic{width:28px;height:28px;border-radius:50%;background:#f0a81c;color:#143530;display:grid;place-items:center;flex-shrink:0}
-.tool svg{width:15px;height:15px}
+.actions{display:flex;flex-direction:row;gap:8px;flex-shrink:0}
+.tool{display:grid;place-items:center;width:46px;height:46px;padding:0;border-radius:50%;border:2px solid var(--pine);background:var(--card);color:var(--pine)}
+.tool .ic{width:30px;height:30px;border-radius:50%;background:#f0a81c;color:#143530;display:grid;place-items:center}
+.tool svg{width:16px;height:16px}
+.lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.paste{display:grid;place-items:center;width:54px;padding:0;background:transparent;color:var(--pine)}
+.paste svg{width:22px;height:22px}
 .i-sun{display:none}
 [data-theme="dark"] .i-sun{display:block}
 [data-theme="dark"] .i-moon{display:none}
