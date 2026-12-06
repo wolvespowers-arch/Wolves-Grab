@@ -1,274 +1,441 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wolves Grab — Media Platform</title>
-<meta name="theme-color" content="#143530">
-<meta name="description" content="Wolves Grab by WolvesPowers — your media workspace.">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Public+Sans:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#143530">
+  <meta name="description" content="Wolves Grab by WolvesPowers. Download and process media with simple tools.">
+
+  <title>Wolves Grab | WolvesPowers</title>
+
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-<main>
 
-  <header class="top">
-    <div class="brand">
-      Wolves Grab
-      <span class="by">by WolvesPowers</span>
-    </div>
+<header class="topbar">
+  <a href="/" class="brand" aria-label="Wolves Grab home">
+    <span class="brand-mark">WG</span>
+    <span>
+      <strong>Wolves Grab</strong>
+      <small>by WolvesPowers</small>
+    </span>
+  </a>
 
-    <div class="actions">
-      <button id="share" class="tool" aria-label="Share app">
-        <span class="ic">↗</span>
-        <span class="lbl">Share</span>
-      </button>
+  <div class="header-actions">
+    <button id="share" type="button" aria-label="Share app">Share</button>
+    <button id="install" type="button" hidden>Install</button>
+    <button id="theme" type="button">
+      <span id="themeLabel">Dark mode</span>
+    </button>
+  </div>
+</header>
 
-      <button id="install" class="tool" aria-label="Install app" hidden>
-        <span class="ic">↓</span>
-        <span class="lbl">Install</span>
-      </button>
+<nav class="navigation" aria-label="Main navigation">
+  <button type="button" data-view="home" class="active">Home</button>
+  <button type="button" data-view="downloader">Downloader</button>
+  <button type="button" data-view="studio">Media Studio</button>
+  <button type="button" data-view="images">Image Tools</button>
+  <button type="button" data-view="library">My Library</button>
+</nav>
 
-      <button id="theme" class="tool" aria-label="Change theme">
-        <span class="ic">
-          <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
-          </svg>
-          <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
-          </svg>
-        </span>
-        <span id="themeLabel" class="lbl">Dark</span>
-      </button>
-    </div>
-  </header>
+<main class="container">
 
-  <nav class="main-nav" aria-label="Main navigation">
-    <button class="nav-item active" data-view="home">Home</button>
-    <button class="nav-item" data-view="downloader">Downloader</button>
-    <button class="nav-item" data-view="studio">Media Studio</button>
-    <button class="nav-item" data-view="images">Image Tools</button>
-    <button class="nav-item" data-view="library">My Library</button>
-  </nav>
+  <div id="msg" class="message" role="status" aria-live="polite"></div>
 
-  <div id="msg" role="status"></div>
-  <a id="report" href="#" hidden>Report this problem</a>
+  <div id="report" hidden>
+    <a href="mailto:wolvespowers@gmail.com">Report a problem</a>
+  </div>
 
   <!-- HOME -->
-  <section class="page active" id="view-home">
-    <div class="welcome">
-      <p class="eyebrow">YOUR MEDIA WORKSPACE</p>
-      <h1>Make more<br>with your media.</h1>
-      <p class="sub">
-        Download, manage and work with your media in one place.
-      </p>
+  <section id="view-home" class="view active">
+
+    <div class="hero">
+      <p class="eyebrow">WOLVES GRAB BY WOLVESPOWERS</p>
+      <h1>Your media.<br>More possibilities.</h1>
+      <p>Download, convert and manage your media in one place.</p>
+
+      <button type="button" data-open="downloader" class="primary">
+        Start downloading
+      </button>
     </div>
 
-    <div class="dashboard-grid">
+    <div class="section-heading">
+      <h2>Explore Wolves Grab</h2>
+      <p>Choose a tool to get started.</p>
+    </div>
 
-      <button class="feature-card featured" data-open="downloader">
-        <span class="feature-icon">↓</span>
-        <span class="feature-title">Downloader</span>
-        <span class="feature-description">
-          Download videos and photos from supported platforms.
-        </span>
-        <span class="feature-action">Open downloader →</span>
+    <div class="tool-grid">
+
+      <button type="button" class="tool-card" data-open="downloader">
+        <span class="tool-icon">↓</span>
+        <strong>Downloader</strong>
+        <span>Download supported videos and audio.</span>
       </button>
 
-      <button class="feature-card" data-open="studio">
-        <span class="feature-icon">✂</span>
-        <span class="feature-title">Media Studio</span>
-        <span class="feature-description">
-          Your workspace for video and audio editing tools.
-        </span>
-        <span class="feature-action">Explore studio →</span>
+      <button type="button" class="tool-card" data-open="studio">
+        <span class="tool-icon">▶</span>
+        <strong>Media Studio</strong>
+        <span>Trim, resize and convert media files.</span>
       </button>
 
-      <button class="feature-card" data-open="images">
-        <span class="feature-icon">▧</span>
-        <span class="feature-title">Image Tools</span>
-        <span class="feature-description">
-          A workspace for image editing and conversion.
-        </span>
-        <span class="feature-action">Explore tools →</span>
+      <button type="button" class="tool-card" data-open="images">
+        <span class="tool-icon">▧</span>
+        <strong>Image Tools</strong>
+        <span>Resize, crop, compress and convert images.</span>
       </button>
 
-      <button class="feature-card" data-open="library">
-        <span class="feature-icon">▤</span>
-        <span class="feature-title">My Library</span>
-        <span class="feature-description">
-          Find your recent activity and download history.
-        </span>
-        <span class="feature-action">Open library →</span>
+      <button type="button" class="tool-card" data-open="library">
+        <span class="tool-icon">▤</span>
+        <strong>My Library</strong>
+        <span>View your recent activity on this device.</span>
       </button>
 
     </div>
 
-    <section class="platform-note">
-      <h2>Built for creators.</h2>
+    <section class="info-section">
+      <h2>Made for creators</h2>
       <p>
-        Wolves Grab is growing into a complete media platform,
-        built by WolvesPowers.
+        Wolves Grab brings useful media tools together in a simple,
+        accessible workspace.
       </p>
     </section>
+
   </section>
+
 
   <!-- DOWNLOADER -->
-  <section class="page" id="view-downloader">
-    <p class="eyebrow">MEDIA DOWNLOADER</p>
-    <h1>Drop the link.<br>Take the video.</h1>
-    <p class="sub">
-      Works with TikTok and Instagram. Videos and photos.
-      Paste a public link below.
-    </p>
+  <section id="view-downloader" class="view" hidden>
 
-    <div class="box">
-      <input id="url" type="url" placeholder="Paste a link here"
-        aria-label="Video or photo link" autocomplete="off">
+    <div class="page-heading">
+      <p class="eyebrow">MEDIA DOWNLOADER</p>
+      <h1>Drop the link. Take the media.</h1>
+      <p>Paste a supported public media link below.</p>
+    </div>
 
-      <button id="paste" class="paste" aria-label="Paste link" title="Paste link">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="8" y="3" width="8" height="4" rx="1"/>
-          <path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>
-        </svg>
+    <div class="download-panel">
+
+      <label for="url">Media link</label>
+
+      <div class="url-row">
+        <input
+          id="url"
+          type="url"
+          placeholder="Paste your video or photo link..."
+          autocomplete="url"
+        >
+
+        <button id="paste" type="button">Paste</button>
+      </div>
+
+      <button id="go" type="button" class="primary block">
+        Find media
       </button>
 
-      <button id="go">Find it</button>
-    </div>
+      <div id="result" hidden>
+        <div class="inner">
 
-    <section id="result">
-      <div class="inner">
-        <img id="thumb" alt="">
-        <div>
-          <p id="title"></p>
+          <img id="thumb" alt="Media preview" hidden>
+
+          <h2 id="title"></h2>
           <p id="meta"></p>
 
-          <label id="qwrap" class="qwrap" hidden>
-            Quality
-            <select id="quality"></select>
-          </label>
-
-          <div class="row">
-            <button id="dlv">Download video</button>
-            <button id="dla" class="alt">Audio only</button>
-            <button id="cap" class="alt" hidden>Copy caption</button>
+          <div id="qwrap" hidden>
+            <label for="quality">Video quality</label>
+            <select id="quality">
+              <option value="best">Best available</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+              <option value="360">360p</option>
+            </select>
           </div>
+
+          <div class="action-row">
+            <button id="dlv" type="button" class="primary">
+              Download video
+            </button>
+            <button id="dla" type="button">
+              Download audio
+            </button>
+            <button id="cap" type="button">
+              Copy caption
+            </button>
+          </div>
+
         </div>
       </div>
-    </section>
+
+    </div>
+
+    <p class="notice">
+      Only download content you own or have permission to save.
+      Availability depends on the source platform.
+    </p>
+
   </section>
+
 
   <!-- MEDIA STUDIO -->
-  <section class="page" id="view-studio">
-    <p class="eyebrow">CREATOR WORKSPACE</p>
-    <h1>Media<br>Studio.</h1>
-    <p class="sub">
-      A workspace for preparing and editing your media.
-    </p>
+  <section id="view-studio" class="view" hidden>
 
-    <div class="tool-list">
-      <article class="tool-card">
-        <h2>Video Editor</h2>
-        <p>Trim and prepare video clips.</p>
-        <span class="coming">Coming soon</span>
-      </article>
-
-      <article class="tool-card">
-        <h2>Audio Tools</h2>
-        <p>Tools for working with audio files.</p>
-        <span class="coming">Coming soon</span>
-      </article>
-
-      <article class="tool-card">
-        <h2>Format Converter</h2>
-        <p>Convert media between supported formats.</p>
-        <span class="coming">Coming soon</span>
-      </article>
+    <div class="page-heading">
+      <p class="eyebrow">MEDIA STUDIO</p>
+      <h1>Work with your media.</h1>
+      <p>Upload a file and choose what you want to do.</p>
     </div>
+
+    <!-- VIDEO TOOLS -->
+    <div class="tool-section">
+      <h2>Video tools</h2>
+
+      <form id="videoTrimForm" class="tool-form">
+        <h3>Trim video</h3>
+        <label for="videoTrimFile">Choose video</label>
+        <input id="videoTrimFile" name="file" type="file" accept="video/*" required>
+
+        <div class="form-grid">
+          <div>
+            <label for="videoStart">Start time (seconds)</label>
+            <input id="videoStart" name="start" type="number" min="0" step="0.1" value="0" required>
+          </div>
+          <div>
+            <label for="videoEnd">End time (seconds)</label>
+            <input id="videoEnd" name="end" type="number" min="0.1" step="0.1" required>
+          </div>
+        </div>
+
+        <button type="submit" class="primary">Trim video</button>
+      </form>
+
+      <form id="videoResizeForm" class="tool-form">
+        <h3>Resize video</h3>
+        <label for="videoResizeFile">Choose video</label>
+        <input id="videoResizeFile" name="file" type="file" accept="video/*" required>
+
+        <div class="form-grid">
+          <div>
+            <label for="videoWidth">Width</label>
+            <input id="videoWidth" name="width" type="number" min="2" max="3840" value="1280" required>
+          </div>
+          <div>
+            <label for="videoHeight">Height</label>
+            <input id="videoHeight" name="height" type="number" min="2" max="2160" value="720" required>
+          </div>
+        </div>
+
+        <button type="submit" class="primary">Resize video</button>
+      </form>
+
+      <form id="videoConvertForm" class="tool-form">
+        <h3>Convert video</h3>
+        <label for="videoConvertFile">Choose video</label>
+        <input id="videoConvertFile" name="file" type="file" accept="video/*" required>
+
+        <label for="videoFormat">Output format</label>
+        <select id="videoFormat" name="format">
+          <option value="mp4">MP4</option>
+          <option value="webm">WEBM</option>
+        </select>
+
+        <button type="submit" class="primary">Convert video</button>
+      </form>
+    </div>
+
+    <!-- AUDIO TOOLS -->
+    <div class="tool-section">
+      <h2>Audio tools</h2>
+
+      <form id="audioExtractForm" class="tool-form">
+        <h3>Extract audio</h3>
+        <label for="audioExtractFile">Choose video or audio</label>
+        <input id="audioExtractFile" name="file" type="file" accept="video/*,audio/*" required>
+
+        <button type="submit" class="primary">Extract MP3</button>
+      </form>
+
+      <form id="audioTrimForm" class="tool-form">
+        <h3>Trim audio</h3>
+        <label for="audioTrimFile">Choose audio</label>
+        <input id="audioTrimFile" name="file" type="file" accept="audio/*" required>
+
+        <div class="form-grid">
+          <div>
+            <label for="audioStart">Start time (seconds)</label>
+            <input id="audioStart" name="start" type="number" min="0" step="0.1" value="0" required>
+          </div>
+          <div>
+            <label for="audioEnd">End time (seconds)</label>
+            <input id="audioEnd" name="end" type="number" min="0.1" step="0.1" required>
+          </div>
+        </div>
+
+        <button type="submit" class="primary">Trim audio</button>
+      </form>
+
+      <form id="audioConvertForm" class="tool-form">
+        <h3>Convert audio</h3>
+        <label for="audioConvertFile">Choose audio</label>
+        <input id="audioConvertFile" name="file" type="file" accept="audio/*" required>
+
+        <label for="audioFormat">Output format</label>
+        <select id="audioFormat" name="format">
+          <option value="mp3">MP3</option>
+          <option value="wav">WAV</option>
+          <option value="m4a">M4A</option>
+        </select>
+
+        <button type="submit" class="primary">Convert audio</button>
+      </form>
+    </div>
+
   </section>
+
 
   <!-- IMAGE TOOLS -->
-  <section class="page" id="view-images">
-    <p class="eyebrow">IMAGE WORKSPACE</p>
-    <h1>Image<br>Tools.</h1>
-    <p class="sub">
-      Tools for preparing and working with images.
-    </p>
+  <section id="view-images" class="view" hidden>
 
-    <div class="tool-list">
-      <article class="tool-card">
-        <h2>Image Resizer</h2>
-        <p>Change image dimensions.</p>
-        <span class="coming">Coming soon</span>
-      </article>
-
-      <article class="tool-card">
-        <h2>Image Converter</h2>
-        <p>Convert supported image formats.</p>
-        <span class="coming">Coming soon</span>
-      </article>
-
-      <article class="tool-card">
-        <h2>Image Compressor</h2>
-        <p>Reduce image file sizes.</p>
-        <span class="coming">Coming soon</span>
-      </article>
+    <div class="page-heading">
+      <p class="eyebrow">IMAGE WORKSPACE</p>
+      <h1>Make images work better.</h1>
+      <p>Upload an image and choose an operation.</p>
     </div>
+
+    <form id="imageResizeForm" class="tool-form">
+      <h2>Resize image</h2>
+
+      <label for="resizeImageFile">Choose image</label>
+      <input id="resizeImageFile" name="file" type="file" accept="image/*" required>
+
+      <div class="form-grid">
+        <div>
+          <label for="imageWidth">Width</label>
+          <input id="imageWidth" name="width" type="number" min="1" max="6000" value="800" required>
+        </div>
+        <div>
+          <label for="imageHeight">Height</label>
+          <input id="imageHeight" name="height" type="number" min="1" max="6000" value="600" required>
+        </div>
+      </div>
+
+      <button type="submit" class="primary">Resize image</button>
+    </form>
+
+    <form id="imageCompressForm" class="tool-form">
+      <h2>Compress image</h2>
+
+      <label for="compressImageFile">Choose image</label>
+      <input id="compressImageFile" name="file" type="file" accept="image/*" required>
+
+      <label for="imageQuality">Quality</label>
+      <select id="imageQuality" name="quality">
+        <option value="90">High quality</option>
+        <option value="75" selected>Balanced</option>
+        <option value="50">Smaller file</option>
+        <option value="30">Maximum compression</option>
+      </select>
+
+      <button type="submit" class="primary">Compress image</button>
+    </form>
+
+    <form id="imageConvertForm" class="tool-form">
+      <h2>Convert image</h2>
+
+      <label for="convertImageFile">Choose image</label>
+      <input id="convertImageFile" name="file" type="file" accept="image/*" required>
+
+      <label for="imageFormat">Output format</label>
+      <select id="imageFormat" name="format">
+        <option value="JPEG">JPG</option>
+        <option value="PNG">PNG</option>
+        <option value="WEBP">WEBP</option>
+      </select>
+
+      <button type="submit" class="primary">Convert image</button>
+    </form>
+
+    <form id="imageCropForm" class="tool-form">
+      <h2>Crop image</h2>
+
+      <label for="cropImageFile">Choose image</label>
+      <input id="cropImageFile" name="file" type="file" accept="image/*" required>
+
+      <div class="form-grid">
+        <div>
+          <label for="cropLeft">Left position</label>
+          <input id="cropLeft" name="left" type="number" min="0" value="0" required>
+        </div>
+        <div>
+          <label for="cropTop">Top position</label>
+          <input id="cropTop" name="top" type="number" min="0" value="0" required>
+        </div>
+        <div>
+          <label for="cropWidth">Crop width</label>
+          <input id="cropWidth" name="width" type="number" min="1" value="500" required>
+        </div>
+        <div>
+          <label for="cropHeight">Crop height</label>
+          <input id="cropHeight" name="height" type="number" min="1" value="500" required>
+        </div>
+      </div>
+
+      <button type="submit" class="primary">Crop image</button>
+    </form>
+
   </section>
+
 
   <!-- LIBRARY -->
-  <section class="page" id="view-library">
-    <p class="eyebrow">YOUR ACTIVITY</p>
-    <h1>My<br>Library.</h1>
-    <p class="sub">
-      Your recent downloader activity is stored on this device.
+  <section id="view-library" class="view" hidden>
+
+    <div class="page-heading">
+      <p class="eyebrow">YOUR WORKSPACE</p>
+      <h1>My Library</h1>
+      <p>Your recent activity on this device.</p>
+    </div>
+
+    <div class="library-panel">
+      <div class="section-heading">
+        <h2>Recent activity</h2>
+        <button id="hclear" type="button">Clear history</button>
+      </div>
+
+      <div id="hlist"></div>
+
+      <p id="empty-library">
+        Your recent activity will appear here.
+      </p>
+
+      <div id="history" hidden></div>
+    </div>
+
+    <p class="notice">
+      Your recent activity is stored locally in this browser.
     </p>
 
-    <section class="history" id="history">
-      <h2>Recent downloads</h2>
-      <ul id="hlist"></ul>
-      <button class="clear" id="hclear">Clear history</button>
-    </section>
-
-    <p id="empty-library" class="empty-library">
-      Your library is empty. Your recent downloads will appear here.
-    </p>
   </section>
-
-  <!-- ABOUT -->
-  <section class="about">
-    <h2>About Wolves Grab</h2>
-    <p>
-      WolvesPowers is a creator brand from Uganda, built around
-      mindset and motivation. I'm Wamai Jordan Powers. I'm learning
-      AI, computing and IT by building real things, and Wolves Grab
-      is one of them.
-    </p>
-
-    <p class="who">Wamai Jordan Powers, founder of WolvesPowers</p>
-
-    <ul>
-      <li><a href="https://www.tiktok.com/@wolvespowers" target="_blank" rel="noopener">TikTok</a></li>
-      <li><a href="https://www.youtube.com/@wolvespowers" target="_blank" rel="noopener">YouTube</a></li>
-      <li><a href="https://www.instagram.com/alpha.powers.official" target="_blank" rel="noopener">Instagram</a></li>
-      <li><a href="mailto:wolvespowers@gmail.com">Email</a></li>
-    </ul>
-  </section>
-
-  <small>
-    Built by WolvesPowers. Only save videos and photos you own
-    or have permission to use.
-  </small>
 
 </main>
 
-<script src="script.js"></script>
+
+<footer class="footer">
+  <strong>Wolves Grab</strong>
+  <p>Created by WolvesPowers.</p>
+
+  <div class="footer-links">
+    <a href="https://www.tiktok.com/@wolvespowers" target="_blank" rel="noopener">TikTok</a>
+    <a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube</a>
+    <a href="mailto:wolvespowers@gmail.com">Email</a>
+  </div>
+
+  <small>Only use media you have permission to download or edit.</small>
+</footer>
+
+<script src="/script.js" defer></script>
+
 </body>
-      </html>
+  </html>
+              
