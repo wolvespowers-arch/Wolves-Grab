@@ -3,7 +3,6 @@ import io
 import os
 import re
 import shutil
-import socket
 import subprocess
 import tempfile
 from urllib.parse import urlparse
@@ -12,16 +11,13 @@ from urllib.request import Request, urlopen
 import yt_dlp
 import imageio_ffmpeg
 
-from flask import (
-    Flask, request, jsonify, send_file,
-    after_this_request
-)
-from PIL import Image, ImageOps, UnidentifiedImageError
+from flask import Flask, request, jsonify, send_file
+from PIL import Image, ImageDraw, ImageOps, UnidentifiedImageError
 
 
-# --------------------------------------------------
-# APP SETTINGS
-# --------------------------------------------------
+# ==================================================
+# WOLVES GRAB - BACKEND
+# ==================================================
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 
@@ -37,16 +33,15 @@ ALLOWED_IMAGE_HOSTS = (
     "tiktokcdn-us.com",
     "ibytedtos.com",
     "muscdn.com",
-    "instagram.com",
     "cdninstagram.com",
     "fbcdn.net",
     "fbsbx.com",
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # GENERAL HELPERS
-# --------------------------------------------------
+# ==================================================
 
 def valid_url(url):
     if not url:
@@ -55,49 +50,33 @@ def valid_url(url):
     try:
         parsed = urlparse(url.strip())
 
-        if parsed.scheme not in ("http", "https"):
-            return False
-
-        if not parsed.hostname:
-            return False
-
-        if parsed.username or parsed.password:
-            return False
-
-        return True
+        return (
+            parsed.scheme in ("http", "https")
+            and bool(parsed.hostname)
+            and not parsed.username
+            and not parsed.password
+        )
 
     except Exception:
         return False
-
-
-def safe_filename(name, extension):
-    name = re.sub(r"[^a-zA-Z0-9_-]+", "-", name or "wolves-grab")
-    name = name.strip("-")[:70] or "wolves-grab"
-    return f"{name}.{extension}"
-
-
-def temporary_response(path, filename, mimetype=None):
-    response = send_file(
-        path,
-        as_attachment=True,
-        download_name=filename,
-        mimetype=mimetype
-    )
-
-    response.call_on_close(
-        lambda: shutil.rmtree(os.path.dirname(path), ignore_errors=True)
-    )
-
-    return response
 
 
 def json_error(message, status=400):
     return jsonify({"error": message}), status
 
 
-# --------------------------------------------------
-# IMAGE URL HELPERS
-# --------------------------------------------------
+def safe_filename(name):
+    name = re.sub(r"[^a-zA-Z0-9_-]+", "-", name or "wolves-grab")
+    return name.strip("-")[:70] or "wolves-grab"
+
+
+def remove_folder(folder):
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+# ==================================================
+# IMAGE URL VALIDATION
+# ==================================================
 
 def allowed_image_url(url):
     if not valid_url(url):
@@ -111,46 +90,18 @@ def allowed_image_url(url):
     )
 
 
-def collect_photos(info):
-    photos = []
-
-    def add(value):
-        if value and value not in photos and allowed_image_url(value):
-            photos.append(value)
-
-    def inspect(item):
-        if not isinstance(item, dict):
-            return
-
-        for key in ("url", "thumbnail"):
-            value = item.get(key)
-            ext = str(item.get("ext") or "").lower()
-
-            if key == "url" and ext in (
-                "jpg", "jpeg", "png", "webp", "gif"
-            ):
-                add(value)
-
-        for thumb in item.get("thumbnails") or []:
-            if isinstance(thumb, dict):
-                add(thumb.get("url"))
-
-        for entry in item.get("entries") or []:
-            inspect(entry)
-
-    inspect(info)
-
-    return photos[:30]
-
-
-# --------------------------------------------------
-# HOME AND APP ICON
-# --------------------------------------------------
+# ==================================================
+# HOME
+# ==================================================
 
 @app.route("/")
 def home():
     return app.send_static_file("index.html")
 
+
+# ==================================================
+# APP ICON
+# ==================================================
 
 @app.route("/icon-<int:size>.png")
 def app_icon(size):
@@ -160,13 +111,18 @@ def app_icon(size):
     draw = ImageDraw.Draw(image)
 
     draw.rounded_rectangle(
-        (size * .12, size * .12, size * .88, size * .88),
-        radius=size * .16,
+        (
+            size * 0.12,
+            size * 0.12,
+            size * 0.88,
+            size * 0.88
+        ),
+        radius=int(size * 0.16),
         fill="#f0a81c"
     )
 
     draw.text(
-        (size * .5, size * .5),
+        (size * 0.5, size * 0.5),
         "WG",
         fill="#143530",
         anchor="mm"
@@ -179,25 +135,24 @@ def app_icon(size):
     return send_file(output, mimetype="image/png")
 
 
-# --------------------------------------------------
-# DOWNLOADER INFORMATION
-# --------------------------------------------------
+# ==================================================
+# MEDIA INFORMATION
+# ==================================================
 
 @app.route("/api/info")
 def get_info():
     url = request.args.get("url", "").strip()
 
     if not valid_url(url):
-        return json_error("Please enter a valid video or photo link.")
+        return json_error("Please enter a valid media link.")
 
     options = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
-        "noplaylist": False,
+        "noplaylist": True,
         "socket_timeout": 25,
         "extractor_retries": 2,
-        "playlist_items": "1-30",
     }
 
     try:
@@ -206,18 +161,6 @@ def get_info():
 
         if not info:
             return json_error("No media was found.")
-
-        photos = collect_photos(info)
-
-        entries = info.get("entries") or []
-
-        if photos:
-            return jsonify({
-                "kind": "photos",
-                "title": info.get("title") or "Photos",
-                "caption": info.get("description") or "",
-                "photos": photos
-            })
 
         heights = sorted({
             int(item["height"])
@@ -236,15 +179,15 @@ def get_info():
             "heights": heights
         })
 
-    except Exception as error:
+    except Exception:
         return json_error(
             "Couldn't read this link. It may be private, unsupported or unavailable."
         )
 
 
-# --------------------------------------------------
-# VIDEO AND AUDIO DOWNLOADER
-# --------------------------------------------------
+# ==================================================
+# VIDEO AND AUDIO DOWNLOAD
+# ==================================================
 
 @app.route("/api/download")
 def download_media():
@@ -267,6 +210,7 @@ def download_media():
         "outtmpl": os.path.join(folder, "%(id)s.%(ext)s"),
         "socket_timeout": 30,
         "retries": 2,
+        "ffmpeg_location": FFMPEG,
     }
 
     if kind == "audio":
@@ -278,6 +222,7 @@ def download_media():
                 "preferredquality": "192",
             }]
         })
+
     else:
         height = None
 
@@ -305,7 +250,7 @@ def download_media():
         ]
 
         if not files:
-            raise RuntimeError("The download produced no file.")
+            raise RuntimeError("No output file.")
 
         path = max(files, key=os.path.getsize)
 
@@ -313,7 +258,8 @@ def download_media():
             filename = "wolves-grab-audio.mp3"
             mimetype = "audio/mpeg"
         else:
-            filename = "wolves-grab-video." + os.path.splitext(path)[1].lstrip(".")
+            extension = os.path.splitext(path)[1]
+            filename = "wolves-grab-video" + extension
             mimetype = "video/mp4"
 
         response = send_file(
@@ -323,14 +269,12 @@ def download_media():
             mimetype=mimetype
         )
 
-        response.call_on_close(
-            lambda: shutil.rmtree(folder, ignore_errors=True)
-        )
+        response.call_on_close(lambda: remove_folder(folder))
 
         return response
 
     except Exception:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_folder(folder)
 
         return json_error(
             "Download failed. The link may be unsupported or the server may be busy.",
@@ -338,16 +282,16 @@ def download_media():
         )
 
 
-# --------------------------------------------------
-# PHOTO PROXY
-# --------------------------------------------------
+# ==================================================
+# PHOTO RETRIEVAL
+# ==================================================
 
 @app.route("/api/photo")
 def get_photo():
     src = request.args.get("src", "")
 
     if not allowed_image_url(src):
-        return json_error("This image source is not supported.", 403)
+        return json_error("Unsupported image source.", 403)
 
     try:
         req = Request(
@@ -382,9 +326,9 @@ def get_photo():
         return json_error("Couldn't retrieve this photo.", 500)
 
 
-# --------------------------------------------------
-# IMAGE TOOLS
-# --------------------------------------------------
+# ==================================================
+# IMAGE PROCESSING
+# ==================================================
 
 @app.route("/api/image/process", methods=["POST"])
 def process_image():
@@ -400,7 +344,7 @@ def process_image():
     data = uploaded.read(MAX_IMAGE_SIZE + 1)
 
     if len(data) > MAX_IMAGE_SIZE:
-        return json_error("Image is too large. Maximum size is 20 MB.")
+        return json_error("Maximum image size is 20 MB.")
 
     try:
         image = Image.open(io.BytesIO(data))
@@ -411,9 +355,12 @@ def process_image():
             height = int(request.form.get("height", 0))
 
             if not (1 <= width <= 6000 and 1 <= height <= 6000):
-                return json_error("Enter valid image dimensions.")
+                return json_error("Enter valid dimensions.")
 
-            image.thumbnail((width, height), Image.Resampling.LANCZOS)
+            image.thumbnail(
+                (width, height),
+                Image.Resampling.LANCZOS
+            )
 
         elif action == "crop":
             left = int(request.form.get("left", 0))
@@ -422,13 +369,16 @@ def process_image():
             height = int(request.form.get("height", 0))
 
             if min(left, top) < 0 or min(width, height) <= 0:
-                return json_error("Enter valid crop dimensions.")
+                return json_error("Invalid crop dimensions.")
 
             if left + width > image.width or top + height > image.height:
-                return json_error("The crop area is outside the image.")
+                return json_error("Crop area is outside the image.")
 
             image = image.crop((
-                left, top, left + width, top + height
+                left,
+                top,
+                left + width,
+                top + height
             ))
 
         output_format = request.form.get("format", "JPEG").upper()
@@ -436,29 +386,18 @@ def process_image():
         if action == "compress":
             output_format = "JPEG"
 
-        if action == "convert" and output_format not in (
-            "JPEG", "PNG", "WEBP"
-        ):
-            return json_error("Choose JPG, PNG or WEBP.")
-
-        if action in ("resize", "crop"):
-            output_format = (
-                output_format
-                if output_format in ("JPEG", "PNG", "WEBP")
-                else "PNG"
-            )
+        if output_format not in ("JPEG", "PNG", "WEBP"):
+            output_format = "PNG"
 
         if output_format == "JPEG":
             image = image.convert("RGB")
 
         output = io.BytesIO()
-
         save_options = {}
 
         if output_format in ("JPEG", "WEBP"):
             quality = int(request.form.get("quality", 85))
-            quality = max(20, min(quality, 95))
-            save_options["quality"] = quality
+            save_options["quality"] = max(20, min(quality, 95))
 
         image.save(output, format=output_format, **save_options)
         output.seek(0)
@@ -477,15 +416,18 @@ def process_image():
         )
 
     except (UnidentifiedImageError, OSError):
-        return json_error("The uploaded file is not a supported image.")
+        return json_error("Unsupported or damaged image.")
+
+    except (ValueError, TypeError):
+        return json_error("Check the image settings.")
 
     except Exception:
         return json_error("Image processing failed.", 500)
 
 
-# --------------------------------------------------
-# VIDEO AND AUDIO STUDIO
-# --------------------------------------------------
+# ==================================================
+# VIDEO AND AUDIO PROCESSING
+# ==================================================
 
 @app.route("/api/media/process", methods=["POST"])
 def process_media():
@@ -510,7 +452,7 @@ def process_media():
     data = uploaded.read(MAX_MEDIA_SIZE + 1)
 
     if len(data) > MAX_MEDIA_SIZE:
-        return json_error("Maximum upload size is 100 MB.")
+        return json_error("Maximum file size is 100 MB.")
 
     folder = tempfile.mkdtemp(prefix="wolves-studio-")
 
@@ -528,7 +470,7 @@ def process_media():
             end = float(request.form.get("end", 0))
 
             if start < 0 or end <= start or end - start > 3600:
-                raise ValueError("Enter a valid start and end time.")
+                raise ValueError("Enter valid start and end times.")
 
             command += [
                 "-ss", str(start),
@@ -537,11 +479,13 @@ def process_media():
 
         if action == "video_trim":
             output_path += ".mp4"
+
             command += [
                 "-c:v", "libx264",
                 "-c:a", "aac",
                 "-movflags", "+faststart"
             ]
+
             filename = "wolves-grab-trimmed.mp4"
 
         elif action == "video_convert":
@@ -563,11 +507,8 @@ def process_media():
             width = int(request.form.get("width", 1280))
             height = int(request.form.get("height", 720))
 
-            if not (
-                2 <= width <= 3840
-                and 2 <= height <= 2160
-            ):
-                raise ValueError("Enter valid video dimensions.")
+            if not (2 <= width <= 3840 and 2 <= height <= 2160):
+                raise ValueError("Invalid video dimensions.")
 
             width -= width % 2
             height -= height % 2
@@ -618,9 +559,10 @@ def process_media():
 
             output_path += "." + target
             command += ["-vn"] + audio_formats[target]
+
             filename = "wolves-grab-audio." + target
 
-        command += [output_path]
+        command.append(output_path)
 
         result = subprocess.run(
             command,
@@ -630,7 +572,7 @@ def process_media():
         )
 
         if result.returncode != 0 or not os.path.exists(output_path):
-            raise RuntimeError("Media processing failed.")
+            raise RuntimeError("FFmpeg processing failed.")
 
         response = send_file(
             output_path,
@@ -638,35 +580,30 @@ def process_media():
             download_name=filename
         )
 
-        response.call_on_close(
-            lambda: shutil.rmtree(folder, ignore_errors=True)
-        )
+        response.call_on_close(lambda: remove_folder(folder))
 
         return response
 
     except ValueError as error:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_folder(folder)
         return json_error(str(error))
 
     except subprocess.TimeoutExpired:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_folder(folder)
         return json_error("Processing took too long. Try a smaller file.", 500)
 
     except Exception:
-        shutil.rmtree(folder, ignore_errors=True)
-        return json_error(
-            "Couldn't process this file. Check its format and try again.",
-            500
-        )
+        remove_folder(folder)
+        return json_error("Media processing failed.", 500)
 
 
-# --------------------------------------------------
-# ERRORS
-# --------------------------------------------------
+# ==================================================
+# ERROR HANDLERS
+# ==================================================
 
 @app.errorhandler(413)
 def file_too_large(error):
-    return json_error("The uploaded file is too large.", 413)
+    return json_error("Uploaded file is too large.", 413)
 
 
 @app.errorhandler(500)
@@ -674,10 +611,13 @@ def server_error(error):
     return json_error("Something went wrong on the server.", 500)
 
 
-# --------------------------------------------------
-# START
-# --------------------------------------------------
+# ==================================================
+# START APPLICATION
+# ==================================================
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000))
+    )
     
