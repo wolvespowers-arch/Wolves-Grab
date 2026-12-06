@@ -1,4 +1,6 @@
-flask
+
+Flask
 yt-dlp[default,curl-cffi]
 gunicorn
-pillow
+Pillow
+imageio-ffmpeg
