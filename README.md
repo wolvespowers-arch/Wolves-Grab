@@ -1,38 +1,92 @@
+
 # Wolves Grab
 
-Drop the link. Take the video.
+**Wolves Grab by WolvesPowers**
 
-Wolves Grab is a small website that saves a video, or only its audio, from a public link. It works with YouTube, TikTok, Instagram, Facebook, X and many other sites.
+Drop the link. Take the media.
 
-Only save videos you own or have permission to use.
+Wolves Grab is a media utility platform for downloading permitted public media and processing personal media files.
 
-## How it works
+## Features
 
-You paste a link into the page. The page asks the Python back end to read the link. The back end uses yt-dlp to find the video, then sends the file back to you.
+- Video information lookup
+- Video downloads
+- Audio extraction
+- Photo retrieval where supported
+- Image resizing
+- Image cropping
+- Image compression
+- Image format conversion
+- Video trimming
+- Video resizing
+- Video format conversion
+- Audio trimming
+- Audio format conversion
+- Installable web app
 
-## Files
+## Technology
 
-- `app.py`: the back end, built with Flask and yt-dlp
-- `static/index.html`: the page
-- `static/style.css`: the look of the page
-- `static/script.js`: what the page does when you tap a button
-- `requirements.txt`: the Python packages to install
-- `Procfile`: the start command for the host
+- Python
+- Flask
+- yt-dlp
+- Pillow
+- FFmpeg
+- Gunicorn
+- HTML, CSS and JavaScript
 
-## Run it on a computer
+## Project structure
 
+```text
+Wolves-Grab/
+├── app.py
+├── requirements.txt
+├── Procfile
+├── README.md
+└── static/
+    ├── index.html
+    ├── style.css
+    ├── script.js
+    ├── manifest.json
+    ├── icon.svg
+    └── sw.js
 ```
+
+## Installation
+
+Install dependencies:
+
+```bash
 pip install -r requirements.txt
+```
+
+Start the application:
+
+```bash
 python app.py
 ```
 
-Then open http://localhost:5000
+Open:
 
-## Put it online
+http://localhost:5000
 
-1. Create a Web Service on Render or Railway from this repository.
-2. Build command: `pip install -r requirements.txt`
-3. Start command: `gunicorn app:app --timeout 300`
-4. Open the link the host gives you.
+## Render deployment
 
-Some free hosts block downloader tools. If downloads fail there, try another host.
+Build command:
+
+```bash
+pip install -r requirements.txt
+```
+
+Start command:
+
+```bash
+gunicorn app:app --timeout 300
+```
+
+## Responsible use
+
+Only download media you own or have permission to save. Respect copyright, privacy and each platform's terms.
+
+## Project
+
+Created by WolvesPowers.
