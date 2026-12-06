@@ -1,57 +1,71 @@
 
+"use strict";
+
+/* =========================================
+   WOLVES GRAB - MAIN JAVASCRIPT
+   ========================================= */
+
 const $ = id => document.getElementById(id);
 
-const msg = (t, e) => {
-  $("msg").textContent = t;
-  $("msg").className = e ? "err" : "";
-  if (!e) $("report").hidden = true;
-};
+const HISTORY_KEY = "wg-history";
+const THEME_KEY = "wg-theme";
 
-const fmt = s =>
-  s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "";
+let currentMedia = null;
+let installPrompt = null;
 
-const getUrl = () =>
-  ($("url").value.match(/https?:\/\/\S+/) || [""])[0];
 
-const OFFLINE = "You're offline. Connect to the internet to find a video or photo.";
-const KEY = "wg-history";
+/* =========================================
+   MESSAGES
+   ========================================= */
 
-let current = null;
-let captionText = "";
+function msg(text, error = false) {
+  const box = $("msg");
 
-const WAKE = [
-  "The server is starting up. The first request can take up to a minute.",
-  "Still starting. Thank you for your patience.",
-  "Almost ready. Your request is being processed.",
-  "The server is warming up. Your result will load shortly."
-];
+  if (!box) return;
 
-/* NAVIGATION */
+  box.textContent = text;
+  box.className = error ? "message err" : "message";
+
+  if ($("report")) {
+    $("report").hidden = !error;
+  }
+}
+
+
+/* =========================================
+   NAVIGATION
+   ========================================= */
 
 function openView(name) {
-  const valid = ["home", "downloader", "studio", "images", "library"];
+  const allowed = [
+    "home",
+    "downloader",
+    "studio",
+    "images",
+    "library"
+  ];
 
-  if (!valid.includes(name)) name = "home";
+  if (!allowed.includes(name)) return;
 
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.remove("active");
+  document.querySelectorAll(".view").forEach(view => {
+    const active = view.id === "view-" + name;
+    view.hidden = !active;
+    view.classList.toggle("active", active);
   });
 
-  const target = $("view-" + name);
-  if (target) target.classList.add("active");
-
-  document.querySelectorAll(".nav-item").forEach(button => {
-    const active = button.dataset.view === name;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-current", active ? "page" : "false");
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.view === name
+    );
   });
 
-  if (name === "library") renderH();
+  if (name === "library") renderHistory();
 
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-document.querySelectorAll(".nav-item").forEach(button => {
+document.querySelectorAll("[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     openView(button.dataset.view);
   });
@@ -63,264 +77,180 @@ document.querySelectorAll("[data-open]").forEach(button => {
   });
 });
 
-/* ERROR REPORTING */
 
-function fail(text, url) {
-  msg(text, true);
+/* =========================================
+   LOCAL HISTORY
+   ========================================= */
 
-  const body =
-    "Link: " + (url || "") +
-    "\nProblem: " + text +
-    "\nBrowser: " + navigator.userAgent;
-
-  $("report").href =
-    "mailto:wolvespowers@gmail.com?subject=" +
-    encodeURIComponent("Wolves Grab problem") +
-    "&body=" + encodeURIComponent(body);
-
-  $("report").hidden = false;
-}
-
-/* LOCAL HISTORY */
-
-const loadH = () => {
+function getHistory() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || [];
-  } catch (e) {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
     return [];
   }
-};
+}
 
-const saveH = list => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(list));
-  } catch (e) {}
-};
+function saveHistory(item) {
+  const history = getHistory();
 
-function renderH() {
-  const list = loadH();
+  history.unshift({
+    ...item,
+    time: Date.now()
+  });
 
-  $("history").style.display = list.length ? "block" : "none";
-  $("empty-library").hidden = list.length > 0;
+  localStorage.setItem(
+    HISTORY_KEY,
+    JSON.stringify(history.slice(0, 30))
+  );
 
-  const ul = $("hlist");
-  ul.innerHTML = "";
+  renderHistory();
+}
 
-  list.forEach(item => {
-    const li = document.createElement("li");
+function renderHistory() {
+  const list = $("hlist");
+  const empty = $("empty-library");
 
-    const title = document.createElement("span");
-    title.className = "t";
-    title.textContent = item.title || item.url;
+  if (!list) return;
+
+  const history = getHistory();
+
+  list.replaceChildren();
+
+  if (empty) empty.hidden = history.length > 0;
+
+  history.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "history-item";
+
+    const title = document.createElement("strong");
+    title.textContent = item.title || "Media item";
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      (item.type || "Media") + " • " +
+      new Date(item.time).toLocaleString();
 
     const button = document.createElement("button");
-    button.textContent = "Open";
+    button.type = "button";
+    button.textContent = "Open link";
 
-    button.onclick = () => {
-      $("url").value = item.url;
+    button.addEventListener("click", () => {
+      $("url").value = item.url || "";
       openView("downloader");
-      $("go").click();
-    };
+      if (item.url) lookupMedia();
+    });
 
-    li.append(title, button);
-    ul.append(li);
+    row.append(title, detail, button);
+    list.appendChild(row);
   });
 }
 
-function addHistory() {
-  if (!current || current.url !== getUrl()) return;
-
-  const list = loadH().filter(item => item.url !== current.url);
-
-  list.unshift({
-    title: current.title,
-    url: current.url
+if ($("hclear")) {
+  $("hclear").addEventListener("click", () => {
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+    msg("Recent activity cleared.");
   });
-
-  saveH(list.slice(0, 10));
-  renderH();
 }
 
-/* CAPTION COPYING */
 
-async function copyCaption() {
+/* =========================================
+   CLIPBOARD
+   ========================================= */
+
+async function copyText(text) {
   try {
-    await navigator.clipboard.writeText(captionText);
-    msg("Caption copied.");
-  } catch (e) {
-    msg("Couldn't copy automatically. Press and hold the caption to copy it.", true);
+    await navigator.clipboard.writeText(text);
+    msg("Copied to clipboard.");
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    document.body.appendChild(field);
+    field.select();
+
+    try {
+      document.execCommand("copy");
+      msg("Copied to clipboard.");
+    } catch {
+      msg("Couldn't copy this text.", true);
+    }
+
+    field.remove();
   }
 }
 
-/* PHOTO RESULTS */
-
-function showPhotos(data, url) {
-  current = {
-    title: data.title || "Photos",
-    url: url
-  };
-
-  captionText = data.caption || "";
-
-  document.querySelector("#result .inner").style.display = "none";
-
-  const previous = $("photos");
-  if (previous) previous.remove();
-
-  const box = document.createElement("div");
-  box.id = "photos";
-
-  const count = document.createElement("p");
-  count.className = "pcount";
-  count.textContent =
-    data.photos.length +
-    (data.photos.length === 1 ? " photo found" : " photos found");
-
-  const grid = document.createElement("div");
-  grid.className = "pgrid";
-
-  const links = [];
-
-  data.photos.forEach((src, index) => {
-    const query =
-      "src=" + encodeURIComponent(src) +
-      "&name=photo-" + (index + 1);
-
-    const figure = document.createElement("figure");
-
-    const img = document.createElement("img");
-    img.loading = "lazy";
-    img.alt = "Photo " + (index + 1);
-    img.src = "/api/photo?inline=1&" + query;
-
-    const link = document.createElement("a");
-    link.href = "/api/photo?" + query;
-    link.textContent = "Save";
-    link.setAttribute("download", "");
-    link.addEventListener("click", () => addHistory());
-
-    figure.append(img, link);
-    grid.append(figure);
-    links.push(link);
+if ($("paste")) {
+  $("paste").addEventListener("click", async () => {
+    try {
+      $("url").value = await navigator.clipboard.readText();
+      msg("Link pasted.");
+    } catch {
+      msg("Clipboard access unavailable. Paste the link manually.", true);
+    }
   });
-
-  box.append(count, grid);
-
-  if (data.photos.length > 1) {
-    const all = document.createElement("button");
-    all.id = "pall";
-    all.textContent = "Save all photos";
-
-    all.onclick = () => {
-      links.forEach((link, index) => {
-        setTimeout(() => link.click(), index * 700);
-      });
-    };
-
-    box.append(all);
-  }
-
-  if (captionText) {
-    const copy = document.createElement("button");
-    copy.className = "alt";
-    copy.textContent = "Copy caption";
-    copy.onclick = copyCaption;
-    box.append(copy);
-  }
-
-  $("result").append(box);
-  $("result").style.display = "block";
-  msg("");
 }
 
-/* VIDEO RESULTS */
 
-function showVideo(data, url) {
-  const oldPhotos = $("photos");
-  if (oldPhotos) oldPhotos.remove();
+/* =========================================
+   DOWNLOADER
+   ========================================= */
 
-  document.querySelector("#result .inner").style.display = "";
+function formatDuration(seconds) {
+  if (!seconds) return "";
 
-  current = {
-    title: data.title,
-    url: url
-  };
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
 
-  const heights = data.heights || [];
-  const quality = $("quality");
+  return mins + ":" + String(secs).padStart(2, "0");
+}
 
-  quality.innerHTML = "";
+function setBusy(button, busy, label) {
+  if (!button) return;
 
-  if (heights.length > 1) {
-    [["best", "Best available"]]
-      .concat(heights.map(height => [String(height), height + "p"]))
-      .forEach(option => {
-        const element = document.createElement("option");
-        element.value = option[0];
-        element.textContent = option[1];
-        quality.append(element);
-      });
-
-    $("qwrap").hidden = false;
+  if (busy) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = label || "Working...";
+    button.disabled = true;
   } else {
-    $("qwrap").hidden = true;
+    button.textContent =
+      button.dataset.originalText || button.textContent;
+    button.disabled = false;
   }
-
-  captionText = data.caption || "";
-  $("cap").hidden = !captionText;
-
-  $("thumb").src = data.thumbnail || "";
-  $("thumb").style.display = data.thumbnail ? "block" : "none";
-
-  $("title").textContent = data.title || "Untitled";
-
-  $("meta").textContent = [
-    data.uploader,
-    fmt(data.duration)
-  ].filter(Boolean).join(" • ");
-
-  $("result").style.display = "block";
-  msg("");
 }
 
-/* FIND VIDEO OR PHOTO */
-
-$("go").onclick = async () => {
-  const url = getUrl();
+async function lookupMedia() {
+  const url = $("url").value.trim();
 
   if (!url) {
-    msg("Paste a video or photo link first.", true);
+    msg("Paste a media link first.", true);
     return;
   }
 
-  if (!navigator.onLine) {
-    msg(OFFLINE, true);
+  if (!/^https?:\/\//i.test(url)) {
+    msg("Please enter a valid web link.", true);
     return;
   }
 
-  $("result").style.display = "none";
-  $("go").disabled = true;
+  const button = $("go");
 
-  msg("Looking it up...");
-
-  let wakeIndex = 0;
-
-  const wake = setInterval(() => {
-    msg(WAKE[wakeIndex % WAKE.length]);
-    wakeIndex++;
-  }, 6000);
+  setBusy(button, true, "Finding media...");
+  $("result").hidden = true;
 
   try {
-    const response = await fetch("/api/info?url=" + encodeURIComponent(url));
-
-    clearInterval(wake);
+    const response = await fetch(
+      "/api/info?url=" + encodeURIComponent(url)
+    );
 
     const data = await response.json();
 
-    if (!response.ok) {
-      fail(data.error || "Could not find this media.", url);
-      return;
+    if (!response.ok || data.error) {
+      throw new Error(data.error || "Couldn't find this media.");
     }
+
+    currentMedia = {
+      ...data,
+      sourceUrl: url
+    };
 
     if (data.kind === "photos") {
       showPhotos(data, url);
@@ -328,220 +258,491 @@ $("go").onclick = async () => {
       showVideo(data, url);
     }
 
+    saveHistory({
+      title: data.title || "Media",
+      type: data.kind || "video",
+      url
+    });
+
+    msg("Media found successfully.");
+
   } catch (error) {
-    clearInterval(wake);
-
-    if (navigator.onLine) {
-      fail("Could not reach the server. Try again.", url);
-    } else {
-      msg(OFFLINE, true);
-    }
-
+    msg(error.message || "Something went wrong.", true);
   } finally {
-    clearInterval(wake);
-    $("go").disabled = false;
+    setBusy(button, false);
   }
-};
+}
 
-/* DOWNLOADS */
+if ($("go")) {
+  $("go").addEventListener("click", lookupMedia);
+}
 
-const download = kind => {
-  if (!navigator.onLine) {
-    msg(OFFLINE, true);
+if ($("url")) {
+  $("url").addEventListener("keydown", event => {
+    if (event.key === "Enter") lookupMedia();
+  });
+}
+
+
+/* =========================================
+   VIDEO RESULTS
+   ========================================= */
+
+function showVideo(data, url) {
+  $("result").hidden = false;
+
+  const thumb = $("thumb");
+
+  if (data.thumbnail) {
+    thumb.src = data.thumbnail;
+    thumb.hidden = false;
+  } else {
+    thumb.hidden = true;
+  }
+
+  $("title").textContent = data.title || "Untitled video";
+
+  const details = [];
+
+  if (data.uploader) details.push(data.uploader);
+
+  if (data.duration) {
+    details.push(formatDuration(data.duration));
+  }
+
+  $("meta").textContent = details.join(" • ");
+
+  $("qwrap").hidden = false;
+
+  const quality = $("quality");
+  quality.replaceChildren();
+
+  const best = document.createElement("option");
+  best.value = "best";
+  best.textContent = "Best available";
+  quality.appendChild(best);
+
+  (data.heights || []).slice().reverse().forEach(height => {
+    const option = document.createElement("option");
+    option.value = String(height);
+    option.textContent = height + "p";
+    quality.appendChild(option);
+  });
+
+  $("dlv").hidden = false;
+  $("dla").hidden = false;
+  $("cap").hidden = false;
+
+  currentMedia = {
+    ...data,
+    sourceUrl: url
+  };
+
+  const oldGallery = $("photoGallery");
+  if (oldGallery) oldGallery.remove();
+}
+
+
+/* =========================================
+   PHOTO RESULTS
+   ========================================= */
+
+function showPhotos(data, url) {
+  $("result").hidden = false;
+
+  $("title").textContent = data.title || "Photos";
+  $("meta").textContent =
+    (data.photos || []).length + " photos found";
+
+  $("thumb").hidden = true;
+  $("qwrap").hidden = true;
+
+  $("dlv").hidden = true;
+  $("dla").hidden = true;
+  $("cap").hidden = false;
+
+  const inner = $("result").querySelector(".inner");
+
+  const oldGallery = $("photoGallery");
+  if (oldGallery) oldGallery.remove();
+
+  const gallery = document.createElement("div");
+  gallery.id = "photoGallery";
+  gallery.className = "photo-gallery";
+
+  (data.photos || []).forEach((photo, index) => {
+    const card = document.createElement("div");
+    card.className = "photo-card";
+
+    const image = document.createElement("img");
+    image.alt = "Photo " + (index + 1);
+    image.loading = "lazy";
+    image.src =
+      "/api/photo?inline=1&src=" + encodeURIComponent(photo);
+
+    const download = document.createElement("a");
+    download.textContent = "Download photo";
+    download.href =
+      "/api/photo?src=" + encodeURIComponent(photo);
+    download.download = "wolves-grab-photo-" + (index + 1) + ".jpg";
+
+    card.append(image, download);
+    gallery.appendChild(card);
+  });
+
+  const allButton = document.createElement("button");
+  allButton.type = "button";
+  allButton.className = "primary";
+  allButton.textContent = "Download all photos";
+
+  allButton.addEventListener("click", async () => {
+    for (let i = 0; i < data.photos.length; i++) {
+      const link = document.createElement("a");
+      link.href =
+        "/api/photo?src=" + encodeURIComponent(data.photos[i]);
+      link.download = "wolves-grab-photo-" + (i + 1) + ".jpg";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  });
+
+  gallery.appendChild(allButton);
+  inner.appendChild(gallery);
+
+  currentMedia = {
+    ...data,
+    sourceUrl: url
+  };
+}
+
+
+/* =========================================
+   DOWNLOAD ACTIONS
+   ========================================= */
+
+function startDownload(kind) {
+  if (!currentMedia || !currentMedia.sourceUrl) {
+    msg("Find a video first.", true);
     return;
   }
 
-  addHistory();
+  const quality = $("quality").value;
 
-  msg("Preparing your file. This can take a moment...");
-
-  const quality =
-    kind === "video" && !$("qwrap").hidden
-      ? $("quality").value
-      : "best";
-
-  window.location =
-    "/api/download?kind=" + kind +
+  const url =
+    "/api/download?kind=" + encodeURIComponent(kind) +
     "&quality=" + encodeURIComponent(quality) +
-    "&url=" + encodeURIComponent(getUrl());
+    "&url=" + encodeURIComponent(currentMedia.sourceUrl);
 
-  setTimeout(() => msg(""), 6000);
-};
+  window.location.href = url;
 
-$("dlv").onclick = () => download("video");
-$("dla").onclick = () => download("audio");
-$("cap").onclick = copyCaption;
+  msg("Your download is starting.");
+}
 
-$("hclear").onclick = () => {
-  saveH([]);
-  renderH();
-};
+if ($("dlv")) {
+  $("dlv").addEventListener("click", () => {
+    startDownload("video");
+  });
+}
 
-/* INPUT */
+if ($("dla")) {
+  $("dla").addEventListener("click", () => {
+    startDownload("audio");
+  });
+}
 
-$("url").addEventListener("keydown", event => {
-  if (event.key === "Enter") $("go").click();
+if ($("cap")) {
+  $("cap").addEventListener("click", () => {
+    if (!currentMedia) return;
+
+    copyText(currentMedia.caption || currentMedia.title || "");
+  });
+}
+
+
+/* =========================================
+   FILE PROCESSING HELPERS
+   ========================================= */
+
+async function processForm(form, endpoint, action, filename) {
+  const fileInput = form.querySelector('input[type="file"]');
+
+  if (!fileInput || !fileInput.files.length) {
+    msg("Choose a file first.", true);
+    return;
+  }
+
+  const file = fileInput.files[0];
+
+  const limit = endpoint.includes("/image/") ? 20 : 100;
+
+  if (file.size > limit * 1024 * 1024) {
+    msg("File is too large. Maximum size: " + limit + " MB.", true);
+    return;
+  }
+
+  const button = form.querySelector('button[type="submit"]');
+
+  const formData = new FormData(form);
+  formData.set("action", action);
+
+  setBusy(button, true, "Processing...");
+
+  msg("Processing your file. Please wait.");
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      body: formData
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+
+    if (!response.ok || contentType.includes("application/json")) {
+      let error = "Processing failed.";
+
+      try {
+        const result = await response.json();
+        error = result.error || error;
+      } catch {}
+
+      throw new Error(error);
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) {
+      throw new Error("The server returned an empty file.");
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = objectUrl;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+
+    msg("Your processed file is ready.");
+
+  } catch (error) {
+    msg(error.message || "Processing failed.", true);
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+
+/* =========================================
+   IMAGE TOOL FORMS
+   ========================================= */
+
+const imageForms = [
+  ["imageResizeForm", "resize", "wolves-grab-resized.png"],
+  ["imageCompressForm", "compress", "wolves-grab-compressed.jpg"],
+  ["imageConvertForm", "convert", "wolves-grab-converted"],
+  ["imageCropForm", "crop", "wolves-grab-cropped.png"]
+];
+
+imageForms.forEach(([id, action, filename]) => {
+  const form = $(id);
+
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+
+    let outputName = filename;
+
+    if (action === "convert") {
+      const format = $("imageFormat").value.toLowerCase();
+      outputName = "wolves-grab-converted." +
+        (format === "jpeg" ? "jpg" : format);
+    }
+
+    processForm(
+      form,
+      "/api/image/process",
+      action,
+      outputName
+    );
+  });
 });
 
-window.addEventListener("offline", () => msg(OFFLINE, true));
-window.addEventListener("online", () => msg(""));
 
-$("paste").onclick = async () => {
-  try {
-    const text = await navigator.clipboard.readText();
+/* =========================================
+   MEDIA STUDIO FORMS
+   ========================================= */
 
-    if (!/https?:\/\//.test(text)) {
-      msg("No link found in your clipboard. Copy a video or photo link first.", true);
-      return;
+const mediaForms = [
+  ["videoTrimForm", "video_trim", "wolves-grab-trimmed.mp4"],
+  ["videoResizeForm", "video_resize", "wolves-grab-resized.mp4"],
+  ["videoConvertForm", "video_convert", "wolves-grab-converted"],
+  ["audioExtractForm", "audio_extract", "wolves-grab-audio.mp3"],
+  ["audioTrimForm", "audio_trim", "wolves-grab-trimmed.mp3"],
+  ["audioConvertForm", "audio_convert", "wolves-grab-converted"]
+];
+
+mediaForms.forEach(([id, action, filename]) => {
+  const form = $(id);
+
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+
+    let outputName = filename;
+
+    if (action === "video_convert") {
+      outputName += "." + $("videoFormat").value;
     }
 
-    $("url").value = text;
-    $("go").click();
+    if (action === "audio_convert") {
+      outputName += "." + $("audioFormat").value;
+    }
 
-  } catch (error) {
-    msg("Couldn't read the clipboard. Long-press the box and tap Paste.", true);
-    $("url").focus();
-  }
-};
+    processForm(
+      form,
+      "/api/media/process",
+      action,
+      outputName
+    );
+  });
+});
 
-/* SHARING */
 
-async function copyAppLink() {
-  try {
-    await navigator.clipboard.writeText(location.origin);
-    msg("Link copied. Paste it in WhatsApp or anywhere.");
-  } catch (error) {
-    msg("Copy this link: " + location.origin);
-  }
-}
+/* =========================================
+   SHARE APP
+   ========================================= */
 
-$("share").onclick = async () => {
-  const data = {
-    title: "Wolves Grab",
-    text: "Free video and photo downloader for TikTok and Instagram. Try it:",
-    url: location.origin
-  };
+if ($("share")) {
+  $("share").addEventListener("click", async () => {
+    const shareData = {
+      title: "Wolves Grab",
+      text: "Try Wolves Grab by WolvesPowers.",
+      url: window.location.origin
+    };
 
-  if (navigator.share) {
     try {
-      await navigator.share(data);
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await copyText(shareData.url);
+      }
     } catch (error) {
-      if (!error || error.name !== "AbortError") copyAppLink();
+      if (error.name !== "AbortError") {
+        msg("Sharing wasn't available.", true);
+      }
     }
-  } else {
-    copyAppLink();
-  }
-};
+  });
+}
 
-/* SHARED LINKS */
 
-function handleShare() {
-  const params = new URLSearchParams(location.search);
+/* =========================================
+   DARK AND LIGHT THEME
+   ========================================= */
 
-  const raw = [
-    params.get("url"),
-    params.get("text"),
-    params.get("title")
-  ].filter(Boolean).join(" ");
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
 
-  const match = raw.match(/https?:\/\/\S+/);
+  localStorage.setItem(THEME_KEY, theme);
 
-  if (!match) return;
-
-  $("url").value = match[0];
-  history.replaceState(null, "", location.pathname);
-
-  if (navigator.onLine) {
-    openView("downloader");
-    $("go").click();
+  if ($("themeLabel")) {
+    $("themeLabel").textContent =
+      theme === "dark" ? "Light mode" : "Dark mode";
   }
 }
 
-/* INSTALLATION */
+const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+applyTheme(savedTheme);
 
-let installEvt = null;
+if ($("theme")) {
+  $("theme").addEventListener("click", () => {
+    const current =
+      document.documentElement.dataset.theme || "light";
 
-const installBtn = $("install");
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
+}
 
-const isInstalled = () =>
-  matchMedia("(display-mode: standalone)").matches ||
-  navigator.standalone;
 
-if (!isInstalled()) installBtn.hidden = false;
+/* =========================================
+   PWA INSTALLATION
+   ========================================= */
 
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
-  installEvt = event;
+  installPrompt = event;
+
+  if ($("install")) $("install").hidden = false;
 });
 
-installBtn.onclick = async () => {
-  if (installEvt) {
-    installEvt.prompt();
-    await installEvt.userChoice;
-    installEvt = null;
-  } else {
-    msg("To install: tap the ⋮ menu in Chrome, then tap Add to Home screen.");
-  }
-};
+if ($("install")) {
+  $("install").addEventListener("click", async () => {
+    if (!installPrompt) {
+      msg("Use your browser menu to install Wolves Grab.");
+      return;
+    }
 
-window.addEventListener("appinstalled", () => {
-  installBtn.hidden = true;
-  msg("Installed! Open Wolves Grab from your home screen.");
-});
+    installPrompt.prompt();
 
-/* THEME */
+    await installPrompt.userChoice;
 
-const root = document.documentElement;
-
-const savedTheme = () => {
-  try {
-    return localStorage.getItem("wg-theme");
-  } catch (error) {
-    return null;
-  }
-};
-
-function applyTheme(theme) {
-  root.setAttribute("data-theme", theme);
-
-  $("themeLabel").textContent =
-    theme === "dark" ? "Light" : "Dark";
-
-  const meta = document.querySelector('meta[name="theme-color"]');
-
-  if (meta) {
-    meta.setAttribute(
-      "content",
-      theme === "dark" ? "#0e1b19" : "#143530"
-    );
-  }
+    installPrompt = null;
+    $("install").hidden = true;
+  });
 }
 
-applyTheme(
-  savedTheme() ||
-  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-);
+window.addEventListener("appinstalled", () => {
+  msg("Wolves Grab has been installed.");
+});
 
-$("theme").onclick = () => {
-  const next =
-    root.getAttribute("data-theme") === "dark"
-      ? "light"
-      : "dark";
 
-  try {
-    localStorage.setItem("wg-theme", next);
-  } catch (error) {}
-
-  applyTheme(next);
-};
-
-/* STARTUP */
-
-renderH();
-handleShare();
+/* =========================================
+   SERVICE WORKER
+   ========================================= */
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("/sw.js")
+      .catch(() => {
+        console.log("Service worker registration failed.");
+      });
   });
 }
+
+
+/* =========================================
+   SHARE TARGET
+   ========================================= */
+
+const sharedParams = new URLSearchParams(window.location.search);
+
+const sharedUrl =
+  sharedParams.get("url") ||
+  sharedParams.get("text") ||
+  "";
+
+if (sharedUrl && $("url")) {
+  $("url").value = sharedUrl;
+
+  const cleanUrl = window.location.pathname;
+  window.history.replaceState({}, "", cleanUrl);
+
+  openView("downloader");
+}
+
+
+/* =========================================
+   STARTUP
+   ========================================= */
+
+renderHistory();
+openView("home");
+    
