@@ -1,4 +1,4 @@
-Ur
+
 :root {
   color-scheme: light;
   --frost: #e8edef;
@@ -22,6 +22,8 @@ Ur
   --danger: #ff8888;
   --shadow: 0 8px 28px rgba(0, 0, 0, .2);
 }
+
+/* RESET */
 
 * {
   box-sizing: border-box;
@@ -59,6 +61,8 @@ a {
   color: inherit;
 }
 
+/* HEADER */
+
 .topbar {
   min-height: 76px;
   padding: 12px 5%;
@@ -78,14 +82,18 @@ a {
 }
 
 .brand-mark {
-  width: 43px;
-  height: 43px;
-  display: grid;
-  place-items: center;
-  background: var(--pine);
-  color: var(--frost);
-  border-radius: 12px;
-  font-weight: 900;
+  display: flex;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand strong,
@@ -108,6 +116,8 @@ a {
   flex-wrap: wrap;
 }
 
+/* BUTTONS */
+
 .header-actions button,
 .navigation button,
 .action-row button,
@@ -126,6 +136,26 @@ a {
 #paste:hover {
   border-color: var(--gold);
 }
+
+.primary {
+  background: var(--gold);
+  color: #192b26;
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 12px 19px;
+  font-weight: 800;
+}
+
+.primary:hover {
+  filter: brightness(.95);
+}
+
+.block {
+  width: 100%;
+  margin-top: 15px;
+}
+
+/* NAVIGATION */
 
 .navigation {
   display: flex;
@@ -146,6 +176,8 @@ a {
   border-color: var(--pine);
 }
 
+/* MAIN LAYOUT */
+
 .container {
   width: min(1050px, 90%);
   min-height: 65vh;
@@ -156,6 +188,8 @@ a {
 [hidden] {
   display: none !important;
 }
+
+/* HOME HERO */
 
 .hero {
   padding: clamp(35px, 7vw, 75px);
@@ -185,23 +219,7 @@ a {
   letter-spacing: 2px;
 }
 
-.primary {
-  background: var(--gold);
-  color: #192b26;
-  border: 1px solid var(--gold);
-  border-radius: 10px;
-  padding: 12px 19px;
-  font-weight: 800;
-}
-
-.primary:hover {
-  filter: brightness(.95);
-}
-
-.block {
-  width: 100%;
-  margin-top: 15px;
-}
+/* HEADINGS */
 
 .section-heading {
   margin: 35px 0 18px;
@@ -215,6 +233,22 @@ a {
 .section-heading p {
   color: var(--soft);
 }
+
+.page-heading {
+  margin-bottom: 25px;
+}
+
+.page-heading h1 {
+  font-size: clamp(30px, 6vw, 44px);
+  line-height: 1.15;
+  margin: 5px 0 10px;
+}
+
+.page-heading > p:last-child {
+  color: var(--soft);
+}
+
+/* TOOL CARDS */
 
 .tool-grid {
   display: grid;
@@ -257,6 +291,8 @@ a {
   font-weight: 900;
 }
 
+/* PANELS */
+
 .info-section,
 .library-panel {
   margin-top: 30px;
@@ -270,19 +306,19 @@ a {
   color: var(--soft);
 }
 
-.page-heading {
-  margin-bottom: 25px;
+.library-panel {
+  min-height: 180px;
 }
 
-.page-heading h1 {
-  font-size: clamp(30px, 6vw, 44px);
-  line-height: 1.15;
-  margin: 5px 0 10px;
+.library-panel .section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
 }
 
-.page-heading > p:last-child {
-  color: var(--soft);
-}
+/* FORMS */
 
 .download-panel {
   background: var(--card);
@@ -331,6 +367,14 @@ input[type="file"] {
   min-width: 0;
 }
 
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* DOWNLOAD RESULTS */
+
 #result {
   margin-top: 22px;
   padding-top: 20px;
@@ -360,11 +404,7 @@ input[type="file"] {
   margin-top: 18px;
 }
 
-.notice {
-  margin-top: 18px;
-  color: var(--soft);
-  font-size: 13px;
-}
+/* TOOL SECTIONS */
 
 .tool-section {
   margin: 28px 0;
@@ -393,29 +433,7 @@ input[type="file"] {
   margin-top: 18px;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.library-panel {
-  min-height: 180px;
-}
-
-.library-panel .section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-top: 0;
-}
-
-#empty-library {
-  color: var(--soft);
-  text-align: center;
-  padding: 25px 0;
-}
+/* MESSAGES */
 
 .message {
   margin-bottom: 12px;
@@ -434,6 +452,20 @@ input[type="file"] {
 #report a {
   color: var(--danger);
 }
+
+#empty-library {
+  color: var(--soft);
+  text-align: center;
+  padding: 25px 0;
+}
+
+.notice {
+  margin-top: 18px;
+  color: var(--soft);
+  font-size: 13px;
+}
+
+/* FOOTER */
 
 .footer {
   padding: 30px 5%;
@@ -462,6 +494,8 @@ input[type="file"] {
 .footer-links a:hover {
   color: var(--gold);
 }
+
+/* MOBILE RESPONSIVENESS */
 
 @media (max-width: 650px) {
   .topbar {
@@ -506,18 +540,5 @@ input[type="file"] {
   .hero {
     border-radius: 16px;
   }
-             }
-.brand-mark {
-  display: flex;
-  width: 46px;
-  height: 46px;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 10px;
-}
-
-.brand-mark svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+  }
+  
