@@ -16,6 +16,47 @@ function initWolvesGrab() {
   let installPrompt = null;
 
   const editorUrls = new WeakMap();
+   /* THEME SWITCHER */
+
+function applyTheme(theme) {
+  const light = theme === "light";
+
+  document.body.classList.toggle("light-mode", light);
+  document.body.classList.toggle("light", light);
+
+  document.documentElement.dataset.theme = theme;
+
+  const label = $("themeLabel");
+
+  if (label) {
+    label.textContent = light ? "Dark mode" : "Light mode";
+  }
+
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.warn("Theme preference could not be saved.", error);
+  }
+}
+
+const themeButton = $("theme");
+
+if (themeButton) {
+  themeButton.addEventListener("click", () => {
+    const isLight = document.body.classList.contains("light-mode");
+    applyTheme(isLight ? "dark" : "light");
+  });
+}
+
+let savedTheme = "dark";
+
+try {
+  savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+} catch (error) {
+  console.warn("Could not read saved theme.", error);
+}
+
+applyTheme(savedTheme);
 
   /* =========================================
      MESSAGES
