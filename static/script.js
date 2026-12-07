@@ -1389,50 +1389,6 @@ applyTheme(savedTheme);
   }
 
   /* =========================================
-     THEME
-     ========================================= */
-
-  function applyTheme(theme) {
-    document.body.classList.toggle("light", theme === "light");
-    document.body.classList.toggle("light-mode", theme === "light");
-
-    const button = $("theme");
-
-    if (button) {
-      button.textContent =
-        theme === "light" ? "Dark mode" : "Light mode";
-    }
-  }
-
-  let savedTheme = "dark";
-
-  try {
-    savedTheme = localStorage.getItem(THEME_KEY) || "dark";
-  } catch {
-    // Use the default theme.
-  }
-
-  applyTheme(savedTheme);
-
-  if ($("theme")) {
-    $("theme").addEventListener("click", () => {
-      const nextTheme =
-        document.body.classList.contains("light") ||
-        document.body.classList.contains("light-mode")
-          ? "dark"
-          : "light";
-
-      try {
-        localStorage.setItem(THEME_KEY, nextTheme);
-      } catch {
-        // Theme still changes for this session.
-      }
-
-      applyTheme(nextTheme);
-    });
-  }
-
-  /* =========================================
      PWA INSTALL
      ========================================= */
 
