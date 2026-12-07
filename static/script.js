@@ -1,323 +1,684 @@
 
 "use strict";
 
-/* =========================================================
-   WOLVES GRAB — COMPLETE FRONTEND
-   ========================================================= */
+/* =========================================
+   WOLVES GRAB - MAIN JAVASCRIPT
+   Original features + integrated visual editors
+   ========================================= */
 
 const $ = id => document.getElementById(id);
 
-const API = {
-  info: "/api/info",
-  download: "/api/download",
-  media: "/api/media/process",
-  image: "/api/image/process"
-};
+const HISTORY_KEY = "wg-history";
+const THEME_KEY = "wg-theme";
 
-const state = {
-  info: null,
-  history: [],
-  photos: [],
-  videoUrl: null,
-  audioUrl: null,
-  imageUrl: null,
-  crop: null
-};
+let currentMedia = null;
+let installPrompt = null;
 
-const msg = (text, error = false) => {
-  const el = $("msg");
-  if (!el) return;
-  el.textContent = text;
-  el.className = error ? "err" : "";
-};
 
-const fmt = seconds => {
-  seconds = Number(seconds) || 0;
-  return Math.floor(seconds / 60) + ":" +
-    String(Math.floor(seconds % 60)).padStart(2, "0");
-};
+/* =========================================
+   VISUAL EDITOR STYLES
+   ========================================= */
 
-const getUrl = () => {
-  const field = $("url");
-  return field ? field.value.trim() : "";
-};
+(function addEditorStyles() {
+  if ($("wg-editor-styles")) return;
 
-async function apiRequest(url, options = {}) {
-  const response = await fetch(url, options);
-  const type = response.headers.get("content-type") || "";
+  const style = document.createElement("style");
+  style.id = "wg-editor-styles";
 
-  if (!response.ok) {
-    let message = "Request failed.";
-    try {
-      const data = type.includes("json")
-        ? await response.json()
-        : null;
-      message = data?.error || data?.message || message;
-    } catch {}
-    throw new Error(message);
+  style.textContent = `
+    .wg-editor {
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid var(--border, #d5ded9);
+      border-radius: 14px;
+      background: var(--card, #fff);
+      color: inherit;
+    }
+
+    .wg-editor h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .wg-preview {
+      display: block;
+      width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #111;
+    }
+
+    .wg-audio-preview {
+      width: 100%;
+      margin: 8px 0;
+    }
+
+    .wg-editor-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .wg-editor-controls button {
+      cursor: pointer;
+    }
+
+    .wg-time-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .wg-timeline {
+      position: relative;
+      height: 42px;
+      margin: 12px 0 4px;
+      border-radius: 9px;
+      background: #26342f;
+      touch-action: pan-y;
+    }
+
+    .wg-timeline-track {
+      position: absolute;
+      top: 17px;
+      left: 0;
+      right: 0;
+      height: 8px;
+      border-radius: 10px;
+      background: #63716a;
+    }
+
+    .wg-timeline-selected {
+      position: absolute;
+      top: 17px;
+      height: 8px;
+      border-radius: 10px;
+      background: #55bd83;
+    }
+
+    .wg-timeline input[type="range"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 42px;
+      margin: 0;
+      background: transparent;
+      pointer-events: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .wg-timeline input[type="range"]::-webkit-slider-thumb {
+      width: 19px;
+      height: 30px;
+      border: 2px solid white;
+      border-radius: 6px;
+      background: #55bd83;
+      pointer-events: auto;
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: ew-resize;
+    }
+
+    .wg-timeline input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 26px;
+      border: 2px solid white;
+      border-radius: 6px;
+      background: #55bd83;
+      pointer-events: auto;
+      cursor: ew-resize;
+    }
+
+    .wg-waveform {
+      display: block;
+      width: 100%;
+      height: 100px;
+      margin-top: 12px;
+      border-radius: 8px;
+      background: #17231e;
+    }
+
+    .wg-editor-hint {
+      margin: 8px 0 0;
+      font-size: 12px;
+      opacity: .75;
+    }
+
+    .wg-crop-stage {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      margin-top: 12px;
+      border-radius: 10px;
+      background: #17231e;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .wg-crop-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .wg-crop-info {
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    .wg-editor button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+  `;
+
+  document.head.appendChild(style);
+})();
+
+
+/* =========================================
+   MESSAGES
+   ========================================= */
+
+function msg(text, error = false) {
+  const box = $("msg");
+
+  if (!box) return;
+
+  box.textContent = text;
+  box.className = error ? "message err" : "message";
+
+  if ($("report")) {
+    $("report").hidden = !error;
   }
-
-  if (type.includes("application/json")) {
-    const data = await response.json();
-    if (data.error) throw new Error(data.error);
-    return data;
-  }
-
-  return response;
 }
 
-/* =========================================================
+
+/* =========================================
    NAVIGATION
-   ========================================================= */
+   ========================================= */
 
-function showView(name) {
-  document.querySelectorAll("[data-view]").forEach(el => {
-    el.classList.toggle(
+function openView(name) {
+  const allowed = [
+    "home",
+    "downloader",
+    "studio",
+    "images",
+    "library"
+  ];
+
+  if (!allowed.includes(name)) return;
+
+  document.querySelectorAll(".view").forEach(view => {
+    const active = view.id === "view-" + name;
+    view.hidden = !active;
+    view.classList.toggle("active", active);
+  });
+
+  document.querySelectorAll("[data-view]").forEach(button => {
+    button.classList.toggle(
       "active",
-      el.dataset.view === name
+      button.dataset.view === name
     );
   });
 
-  document.querySelectorAll("[data-open]").forEach(el => {
-    el.classList.toggle(
-      "active",
-      el.dataset.open === name
-    );
-  });
+  if (name === "library") renderHistory();
 
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+document.querySelectorAll("[data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    openView(button.dataset.view);
+  });
+});
+
 document.querySelectorAll("[data-open]").forEach(button => {
   button.addEventListener("click", () => {
-    showView(button.dataset.open);
+    openView(button.dataset.open);
   });
 });
 
-document.querySelectorAll("[data-nav]").forEach(button => {
-  button.addEventListener("click", () => {
-    showView(button.dataset.nav);
+
+/* =========================================
+   LOCAL HISTORY
+   ========================================= */
+
+function getHistory() {
+  try {
+    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(item) {
+  const history = getHistory();
+
+  history.unshift({
+    ...item,
+    time: Date.now()
   });
-});
 
-/* =========================================================
-   DOWNLOADER
-   ========================================================= */
-
-async function getInformation() {
-  const url = getUrl();
-
-  if (!url) {
-    msg("Paste a media link first.", true);
-    return;
-  }
-
-  msg("Getting media information...");
-
-  if ($("result")) $("result").hidden = true;
-
-  try {
-    const data = await apiRequest(API.info, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url })
-    });
-
-    state.info = data;
-
-    if ($("title")) {
-      $("title").textContent =
-        data.title || "Media information";
-    }
-
-    if ($("meta")) {
-      $("meta").textContent =
-        data.duration
-          ? "Duration: " + fmt(data.duration)
-          : "Media ready";
-    }
-
-    if ($("thumb")) {
-      if (data.thumbnail) {
-        $("thumb").src = data.thumbnail;
-        $("thumb").hidden = false;
-      } else {
-        $("thumb").hidden = true;
-      }
-    }
-
-    if ($("result")) $("result").hidden = false;
-
-    if ($("qwrap")) {
-      $("qwrap").hidden = !data.formats?.length;
-    }
-
-    msg("Media information loaded.");
-    addHistory({
-      title: data.title || url,
-      url,
-      date: Date.now(),
-      type: "media"
-    });
-
-  } catch (error) {
-    msg(error.message || "Could not load this media.", true);
-  }
-}
-
-async function downloadMedia(kind) {
-  const url = getUrl();
-
-  if (!url) {
-    msg("Paste a media link first.", true);
-    return;
-  }
-
-  msg("Preparing your download...");
-
-  try {
-    const quality = $("quality")?.value || "best";
-
-    const response = await apiRequest(API.download, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        url,
-        type: kind,
-        quality
-      })
-    });
-
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = objectUrl;
-    link.download =
-      response.headers.get("content-disposition")
-        ?.match(/filename="?([^"]+)"?/)?.[1] ||
-      (kind === "audio" ? "wolves-grab-audio" : "wolves-grab-video");
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-    msg("Download started successfully.");
-
-  } catch (error) {
-    msg(error.message || "Download failed.", true);
-  }
-}
-
-$("go")?.addEventListener("click", getInformation);
-
-$("paste")?.addEventListener("click", async () => {
-  try {
-    $("url").value = await navigator.clipboard.readText();
-    msg("Link pasted.");
-  } catch {
-    msg("Clipboard access is unavailable.", true);
-  }
-});
-
-$("dlv")?.addEventListener("click", () => downloadMedia("video"));
-$("dla")?.addEventListener("click", () => downloadMedia("audio"));
-
-$("url")?.addEventListener("keydown", event => {
-  if (event.key === "Enter") getInformation();
-});
-
-/* =========================================================
-   HISTORY / LIBRARY
-   ========================================================= */
-
-function loadHistory() {
-  try {
-    state.history = JSON.parse(
-      localStorage.getItem("wolvesGrabHistory") || "[]"
-    );
-  } catch {
-    state.history = [];
-  }
-
-  renderHistory();
-}
-
-function addHistory(item) {
-  state.history.unshift(item);
-  state.history = state.history.slice(0, 50);
-
-  try {
-    localStorage.setItem(
-      "wolvesGrabHistory",
-      JSON.stringify(state.history)
-    );
-  } catch {}
+  localStorage.setItem(
+    HISTORY_KEY,
+    JSON.stringify(history.slice(0, 30))
+  );
 
   renderHistory();
 }
 
 function renderHistory() {
   const list = $("hlist");
+  const empty = $("empty-library");
+
   if (!list) return;
 
-  list.innerHTML = "";
+  const history = getHistory();
 
-  if (!state.history.length) {
-    list.textContent = "Your recent activity will appear here.";
-    return;
-  }
+  list.replaceChildren();
 
-  state.history.forEach(item => {
+  if (empty) empty.hidden = history.length > 0;
+
+  history.forEach(item => {
     const row = document.createElement("div");
     row.className = "history-item";
 
-    const title = document.createElement("span");
-    title.textContent = item.title || "Media";
+    const title = document.createElement("strong");
+    title.textContent = item.title || "Media item";
 
-    const date = document.createElement("small");
-    date.textContent = new Date(item.date).toLocaleString();
+    const detail = document.createElement("p");
+    detail.textContent =
+      (item.type || "Media") + " • " +
+      new Date(item.time).toLocaleString();
 
-    row.append(title, date);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Open link";
+
+    button.addEventListener("click", () => {
+      $("url").value = item.url || "";
+      openView("downloader");
+      if (item.url) lookupMedia();
+    });
+
+    row.append(title, detail, button);
     list.appendChild(row);
   });
 }
 
-$("hclear")?.addEventListener("click", () => {
-  state.history = [];
-  localStorage.removeItem("wolvesGrabHistory");
-  renderHistory();
-});
+if ($("hclear")) {
+  $("hclear").addEventListener("click", () => {
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+    msg("Recent activity cleared.");
+  });
+}
 
-/* =========================================================
-   FORM PROCESSING
-   ========================================================= */
 
-async function processForm(form, endpoint, action) {
-  const button = form.querySelector('[type="submit"]');
-  const originalText = button?.textContent;
+/* =========================================
+   CLIPBOARD
+   ========================================= */
 
+async function copyText(text) {
   try {
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Processing...";
+    await navigator.clipboard.writeText(text);
+    msg("Copied to clipboard.");
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    document.body.appendChild(field);
+    field.select();
+
+    try {
+      document.execCommand("copy");
+      msg("Copied to clipboard.");
+    } catch {
+      msg("Couldn't copy this text.", true);
     }
 
-    const formData = new FormData(form);
-    formData.set("action", action);
+    field.remove();
+  }
+}
 
+if ($("paste")) {
+  $("paste").addEventListener("click", async () => {
+    try {
+      $("url").value = await navigator.clipboard.readText();
+      msg("Link pasted.");
+    } catch {
+      msg("Clipboard access unavailable. Paste the link manually.", true);
+    }
+  });
+}
+
+
+/* =========================================
+   DOWNLOADER
+   ========================================= */
+
+function formatDuration(seconds) {
+  if (!seconds) return "";
+
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+
+  return mins + ":" + String(secs).padStart(2, "0");
+}
+
+function setBusy(button, busy, label) {
+  if (!button) return;
+
+  if (busy) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = label || "Working...";
+    button.disabled = true;
+  } else {
+    button.textContent =
+      button.dataset.originalText || button.textContent;
+    button.disabled = false;
+  }
+}
+
+async function lookupMedia() {
+  const url = $("url").value.trim();
+
+  if (!url) {
+    msg("Paste a media link first.", true);
+    return;
+  }
+
+  if (!/^https?:\/\//i.test(url)) {
+    msg("Please enter a valid web link.", true);
+    return;
+  }
+
+  const button = $("go");
+
+  setBusy(button, true, "Finding media...");
+  $("result").hidden = true;
+
+  try {
+    const response = await fetch(
+      "/api/info?url=" + encodeURIComponent(url)
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      throw new Error(data.error || "Couldn't find this media.");
+    }
+
+    currentMedia = {
+      ...data,
+      sourceUrl: url
+    };
+
+    if (data.kind === "photos") {
+      showPhotos(data, url);
+    } else {
+      showVideo(data, url);
+    }
+
+    saveHistory({
+      title: data.title || "Media",
+      type: data.kind || "video",
+      url
+    });
+
+    msg("Media found successfully.");
+
+  } catch (error) {
+    msg(error.message || "Something went wrong.", true);
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+if ($("go")) {
+  $("go").addEventListener("click", lookupMedia);
+}
+
+if ($("url")) {
+  $("url").addEventListener("keydown", event => {
+    if (event.key === "Enter") lookupMedia();
+  });
+}
+
+
+/* =========================================
+   VIDEO RESULTS
+   ========================================= */
+
+function showVideo(data, url) {
+  $("result").hidden = false;
+
+  const thumb = $("thumb");
+
+  if (data.thumbnail) {
+    thumb.src = data.thumbnail;
+    thumb.hidden = false;
+  } else {
+    thumb.hidden = true;
+  }
+
+  $("title").textContent = data.title || "Untitled video";
+
+  const details = [];
+
+  if (data.uploader) details.push(data.uploader);
+
+  if (data.duration) {
+    details.push(formatDuration(data.duration));
+  }
+
+  $("meta").textContent = details.join(" • ");
+
+  $("qwrap").hidden = false;
+
+  const quality = $("quality");
+  quality.replaceChildren();
+
+  const best = document.createElement("option");
+  best.value = "best";
+  best.textContent = "Best available";
+  quality.appendChild(best);
+
+  (data.heights || []).slice().reverse().forEach(height => {
+    const option = document.createElement("option");
+    option.value = String(height);
+    option.textContent = height + "p";
+    quality.appendChild(option);
+  });
+
+  $("dlv").hidden = false;
+  $("dla").hidden = false;
+  $("cap").hidden = false;
+
+  currentMedia = {
+    ...data,
+    sourceUrl: url
+  };
+
+  const oldGallery = $("photoGallery");
+  if (oldGallery) oldGallery.remove();
+}
+
+
+/* =========================================
+   PHOTO RESULTS
+   ========================================= */
+
+function showPhotos(data, url) {
+  $("result").hidden = false;
+
+  $("title").textContent = data.title || "Photos";
+  $("meta").textContent =
+    (data.photos || []).length + " photos found";
+
+  $("thumb").hidden = true;
+  $("qwrap").hidden = true;
+
+  $("dlv").hidden = true;
+  $("dla").hidden = true;
+  $("cap").hidden = false;
+
+  const inner = $("result").querySelector(".inner");
+
+  const oldGallery = $("photoGallery");
+  if (oldGallery) oldGallery.remove();
+
+  const gallery = document.createElement("div");
+  gallery.id = "photoGallery";
+  gallery.className = "photo-gallery";
+
+  (data.photos || []).forEach((photo, index) => {
+    const card = document.createElement("div");
+    card.className = "photo-card";
+
+    const image = document.createElement("img");
+    image.alt = "Photo " + (index + 1);
+    image.loading = "lazy";
+    image.src =
+      "/api/photo?inline=1&src=" + encodeURIComponent(photo);
+
+    const download = document.createElement("a");
+    download.textContent = "Download photo";
+    download.href =
+      "/api/photo?src=" + encodeURIComponent(photo);
+    download.download = "wolves-grab-photo-" + (index + 1) + ".jpg";
+
+    card.append(image, download);
+    gallery.appendChild(card);
+  });
+
+  const allButton = document.createElement("button");
+  allButton.type = "button";
+  allButton.className = "primary";
+  allButton.textContent = "Download all photos";
+
+  allButton.addEventListener("click", async () => {
+    for (let i = 0; i < data.photos.length; i++) {
+      const link = document.createElement("a");
+      link.href =
+        "/api/photo?src=" + encodeURIComponent(data.photos[i]);
+      link.download = "wolves-grab-photo-" + (i + 1) + ".jpg";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  });
+
+  gallery.appendChild(allButton);
+  inner.appendChild(gallery);
+
+  currentMedia = {
+    ...data,
+    sourceUrl: url
+  };
+}
+
+
+/* =========================================
+   DOWNLOAD ACTIONS
+   ========================================= */
+
+function startDownload(kind) {
+  if (!currentMedia || !currentMedia.sourceUrl) {
+    msg("Find a video first.", true);
+    return;
+  }
+
+  const quality = $("quality").value;
+
+  const url =
+    "/api/download?kind=" + encodeURIComponent(kind) +
+    "&quality=" + encodeURIComponent(quality) +
+    "&url=" + encodeURIComponent(currentMedia.sourceUrl);
+
+  window.location.href = url;
+
+  msg("Your download is starting.");
+}
+
+if ($("dlv")) {
+  $("dlv").addEventListener("click", () => {
+    startDownload("video");
+  });
+}
+
+if ($("dla")) {
+  $("dla").addEventListener("click", () => {
+    startDownload("audio");
+  });
+}
+
+if ($("cap")) {
+  $("cap").addEventListener("click", () => {
+    if (!currentMedia) return;
+
+    copyText(currentMedia.caption || currentMedia.title || "");
+  });
+}
+
+
+/* =========================================
+   FILE PROCESSING HELPERS
+   ========================================= */
+
+async function processForm(form, endpoint, action, filename) {
+  const fileInput = form.querySelector('input[type="file"]');
+
+  if (!fileInput || !fileInput.files.length) {
+    msg("Choose a file first.", true);
+    return;
+  }
+
+  const file = fileInput.files[0];
+
+  const limit = endpoint.includes("/image/") ? 20 : 100;
+
+  if (file.size > limit * 1024 * 1024) {
+    msg("File is too large. Maximum size: " + limit + " MB.", true);
+    return;
+  }
+
+  const button = form.querySelector('button[type="submit"]');
+
+  const formData = new FormData(form);
+  formData.set("action", action);
+
+  setBusy(button, true, "Processing...");
+
+  msg("Processing your file. Please wait.");
+
+  try {
     const response = await fetch(endpoint, {
       method: "POST",
       body: formData
     });
 
-    if (!response.ok) {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (!response.ok || contentType.includes("application/json")) {
       let error = "Processing failed.";
+
       try {
-        const data = await response.json();
-        error = data.error || error;
+        const result = await response.json();
+        error = result.error || error;
       } catch {}
+
       throw new Error(error);
     }
 
@@ -327,214 +688,144 @@ async function processForm(form, endpoint, action) {
       throw new Error("The server returned an empty file.");
     }
 
-    const url = URL.createObjectURL(blob);
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
-    link.href = url;
-    link.download =
-      response.headers.get("content-disposition")
-        ?.match(/filename="?([^"]+)"?/)?.[1] ||
-      "wolves-grab-output";
+    link.href = objectUrl;
+    link.download = filename;
 
     document.body.appendChild(link);
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
 
-    addHistory({
-      title: action.replaceAll("_", " "),
-      date: Date.now(),
-      type: action
-    });
-
-    showFormMessage(form, "Your file is ready.");
+    msg("Your processed file is ready.");
 
   } catch (error) {
-    showFormMessage(form, error.message, true);
+    msg(error.message || "Processing failed.", true);
   } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent = originalText;
-    }
+    setBusy(button, false);
   }
 }
 
-function showFormMessage(form, text, error = false) {
-  let output = form.querySelector(".form-message");
 
-  if (!output) {
-    output = document.createElement("p");
-    output.className = "form-message";
-    form.appendChild(output);
+/* =========================================
+   VISUAL EDITOR HELPERS
+   ========================================= */
+
+function createHiddenField(form, name) {
+  let field = form.querySelector('[name="' + name + '"]');
+
+  if (!field) {
+    field = document.createElement("input");
+    field.type = "hidden";
+    field.name = name;
+    form.appendChild(field);
   }
 
-  output.textContent = text;
-  output.classList.toggle("err", error);
+  return field;
 }
 
-const mediaActions = {
-  videoTrimForm: "video_trim",
-  videoResizeForm: "video_resize",
-  videoConvertForm: "video_convert",
-  audioExtractForm: "audio_extract",
-  audioTrimForm: "audio_trim",
-  audioConvertForm: "audio_convert"
-};
+function makeEditor(title) {
+  const wrapper = document.createElement("section");
+  wrapper.className = "wg-editor";
 
-const imageActions = {
-  imageResizeForm: "resize",
-  imageCompressForm: "compress",
-  imageConvertForm: "convert",
-  imageCropForm: "crop"
-};
+  const heading = document.createElement("h3");
+  heading.textContent = title;
 
-Object.entries(mediaActions).forEach(([id, action]) => {
-  const form = $(id);
-  form?.addEventListener("submit", event => {
-    event.preventDefault();
-    processForm(form, API.media, action);
-  });
-});
+  wrapper.appendChild(heading);
 
-Object.entries(imageActions).forEach(([id, action]) => {
-  const form = $(id);
-  form?.addEventListener("submit", event => {
-    event.preventDefault();
-    processForm(form, API.image, action);
-  });
-});
+  return wrapper;
+}
 
-/* =========================================================
-   VISUAL EDITOR STYLES
-   ========================================================= */
+function makeButton(text, className = "") {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
 
-const editorStyle = document.createElement("style");
+  if (className) button.className = className;
 
-editorStyle.textContent = `
-.wg-editor {
-  margin: 16px 0;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--card, #f3f5f3);
-  border: 1px solid var(--border, #d5ded8);
+  return button;
 }
-.wg-editor video,
-.wg-editor audio {
-  width: 100%;
-  display: block;
-  border-radius: 10px;
-}
-.wg-editor canvas {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  border-radius: 10px;
-  touch-action: none;
-}
-.wg-timeline {
-  position: relative;
-  height: 38px;
-  margin: 15px 0;
-}
-.wg-timeline input[type=range] {
-  position: absolute;
-  left: 0;
-  top: 8px;
-  width: 100%;
-  pointer-events: none;
-  appearance: none;
-  background: transparent;
-}
-.wg-timeline input[type=range]::-webkit-slider-thumb {
-  pointer-events: auto;
-  appearance: none;
-  width: 18px;
-  height: 27px;
-  border-radius: 6px;
-  background: #23664b;
-  border: 2px solid white;
-}
-.wg-timeline input[type=range]::-moz-range-thumb {
-  pointer-events: auto;
-  width: 16px;
-  height: 25px;
-  border-radius: 6px;
-  background: #23664b;
-  border: 2px solid white;
-}
-.wg-time-labels {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-}
-.wg-crop-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.wg-crop-tools button,
-.wg-editor button {
-  padding: 9px 13px;
-  border-radius: 8px;
-  border: 0;
-  cursor: pointer;
-}
-.wg-editor .wg-preview-label {
-  font-size: 13px;
-  opacity: .75;
-  margin-bottom: 8px;
-}
-.wg-wave {
-  width: 100%;
-  height: 75px;
-  margin-top: 12px;
-}
-`;
 
-document.head.appendChild(editorStyle);
+function formatEditorTime(seconds) {
+  if (!Number.isFinite(seconds)) return "0:00";
 
-/* =========================================================
-   VISUAL VIDEO AND AUDIO TIMELINES
-   ========================================================= */
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
 
-function createTimeline(form, type) {
+  return mins + ":" + String(secs).padStart(2, "0");
+}
+
+
+/* =========================================
+   VIDEO AND AUDIO VISUAL TIMELINE
+   ========================================= */
+
+function setupMediaEditor(form, type) {
+  if (!form || form.dataset.wgEditorReady === "true") return;
+
   const fileInput = form.querySelector('input[type="file"]');
+
   if (!fileInput) return;
 
-  const editor = document.createElement("section");
-  editor.className = "wg-editor";
+  form.dataset.wgEditorReady = "true";
 
-  const label = document.createElement("div");
-  label.className = "wg-preview-label";
-  label.textContent =
-    type === "video"
-      ? "VIDEO PREVIEW"
-      : "AUDIO PREVIEW";
+  const isVideo = type === "video";
+  const title = isVideo ? "Video preview & trimming" : "Audio preview & trimming";
 
-  const player = document.createElement(
-    type === "video" ? "video" : "audio"
-  );
+  const editor = makeEditor(title);
 
-  player.controls = true;
-  player.preload = "metadata";
+  const media = document.createElement(isVideo ? "video" : "audio");
+  media.className = isVideo ? "wg-preview" : "wg-audio-preview";
+  media.controls = true;
+  media.preload = "metadata";
+
+  if (isVideo) {
+    media.playsInline = true;
+  }
+
+  editor.appendChild(media);
+
+  let waveform = null;
+  let waveformContext = null;
+
+  if (!isVideo) {
+    waveform = document.createElement("canvas");
+    waveform.className = "wg-waveform";
+    waveform.width = 900;
+    waveform.height = 120;
+    editor.appendChild(waveform);
+  }
 
   const timeline = document.createElement("div");
   timeline.className = "wg-timeline";
 
-  const start = document.createElement("input");
-  const end = document.createElement("input");
+  const track = document.createElement("div");
+  track.className = "wg-timeline-track";
 
-  [start, end].forEach(input => {
-    input.type = "range";
-    input.min = "0";
-    input.max = "1000";
-    input.value = input === start ? "0" : "1000";
-  });
+  const selected = document.createElement("div");
+  selected.className = "wg-timeline-selected";
 
-  timeline.append(start, end);
+  const startRange = document.createElement("input");
+  startRange.type = "range";
+  startRange.min = "0";
+  startRange.max = "100";
+  startRange.step = "0.1";
+  startRange.value = "0";
+  startRange.setAttribute("aria-label", "Trim start");
+
+  const endRange = document.createElement("input");
+  endRange.type = "range";
+  endRange.min = "0";
+  endRange.max = "100";
+  endRange.step = "0.1";
+  endRange.value = "100";
+  endRange.setAttribute("aria-label", "Trim end");
+
+  timeline.append(track, selected, startRange, endRange);
+  editor.appendChild(timeline);
 
   const labels = document.createElement("div");
   labels.className = "wg-time-labels";
@@ -542,313 +833,59 @@ function createTimeline(form, type) {
   const startLabel = document.createElement("span");
   const endLabel = document.createElement("span");
 
-  startLabel.textContent = "Start: 0:00";
-  endLabel.textContent = "End: 0:00";
-
   labels.append(startLabel, endLabel);
+  editor.appendChild(labels);
 
-  const wave = document.createElement("canvas");
-  wave.className = "wg-wave";
+  const controls = document.createElement("div");
+  controls.className = "wg-editor-controls";
 
-  if (type === "audio") {
-    editor.append(label, player, wave, timeline, labels);
-  } else {
-    editor.append(label, player, timeline, labels);
-  }
+  const previewButton = makeButton("Preview selected clip");
+  const pauseButton = makeButton("Pause preview");
 
-  fileInput.insertAdjacentElement("afterend", editor);
+  controls.append(previewButton, pauseButton);
+  editor.appendChild(controls);
+
+  const hint = document.createElement("p");
+  hint.className = "wg-editor-hint";
+  hint.textContent =
+    "Drag the two handles to choose the section you want to keep.";
+
+  editor.appendChild(hint);
+
+  form.appendChild(editor);
+
+  const startField = createHiddenField(form, "start");
+  const endField = createHiddenField(form, "end");
 
   let duration = 0;
   let objectUrl = null;
+  let clipPreviewing = false;
 
-  function updateFields() {
-    const from = duration * Number(start.value) / 1000;
-    const to = duration * Number(end.value) / 1000;
-
-    startLabel.textContent = "Start: " + fmt(from);
-    endLabel.textContent = "End: " + fmt(to);
-
-    setFormValue(form, ["start", "start_time", "trim_start"], from);
-    setFormValue(form, ["end", "end_time", "trim_end"], to);
+  function getStart() {
+    return Math.min(Number(startRange.value), duration);
   }
 
-  start.addEventListener("input", () => {
-    if (Number(start.value) > Number(end.value)) {
-      start.value = end.value;
-    }
-    updateFields();
-  });
-
-  end.addEventListener("input", () => {
-    if (Number(end.value) < Number(start.value)) {
-      end.value = start.value;
-    }
-    updateFields();
-  });
-
-  player.addEventListener("loadedmetadata", () => {
-    duration = player.duration || 0;
-    updateFields();
-  });
-
-  player.addEventListener("timeupdate", () => {
-    if (!duration) return;
-
-    const current = player.currentTime;
-    const from = duration * Number(start.value) / 1000;
-    const to = duration * Number(end.value) / 1000;
-
-    if (current >= to && to > from) {
-      player.pause();
-      player.currentTime = from;
-    }
-  });
-
-  fileInput.addEventListener("change", () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-
-    objectUrl = URL.createObjectURL(file);
-    player.src = objectUrl;
-
-    start.value = "0";
-    end.value = "1000";
-
-    if (type === "audio") {
-      drawWaveform(file, wave);
-    }
-  });
-}
-
-/* =========================================================
-   FORM FIELD SYNCHRONIZATION
-   ========================================================= */
-
-function setFormValue(form, names, value) {
-  const fields = [...form.querySelectorAll("input,select")];
-
-  const found = fields.find(field =>
-    names.some(name =>
-      field.name?.toLowerCase() === name ||
-      field.id?.toLowerCase() === name
-    )
-  );
-
-  if (found) {
-    found.value = String(value);
-    found.dispatchEvent(new Event("input", { bubbles: true }));
-    found.dispatchEvent(new Event("change", { bubbles: true }));
-    return;
+  function getEnd() {
+    return Math.min(Number(endRange.value), duration);
   }
 
-  let hidden = form.querySelector(
-    `input[type="hidden"][name="${names[0]}"]`
-  );
+  function updateSelection() {
+    const start = getStart();
+    const end = getEnd();
 
-  if (!hidden) {
-    hidden = document.createElement("input");
-    hidden.type = "hidden";
-    hidden.name = names[0];
-    form.appendChild(hidden);
-  }
-
-  hidden.value = String(value);
-}
-
-/* =========================================================
-   AUDIO WAVEFORM
-   ========================================================= */
-
-async function drawWaveform(file, canvas) {
-  const context = canvas.getContext("2d");
-  const width = Math.max(300, canvas.clientWidth * 2);
-  const height = 150;
-
-  canvas.width = width;
-  canvas.height = height;
-
-  context.clearRect(0, 0, width, height);
-
-  try {
-    const AudioContext =
-      window.AudioContext || window.webkitAudioContext;
-
-    const audioContext = new AudioContext();
-    const buffer = await audioContext.decodeAudioData(
-      await file.arrayBuffer()
-    );
-
-    const samples = buffer.getChannelData(0);
-    const step = Math.ceil(samples.length / width);
-
-    for (let x = 0; x < width; x++) {
-      let min = 1;
-      let max = -1;
-
-      for (
-        let i = x * step;
-        i < Math.min((x + 1) * step, samples.length);
-        i++
-      ) {
-        min = Math.min(min, samples[i]);
-        max = Math.max(max, samples[i]);
-      }
-
-      const top = (1 + min) * height / 2;
-      const bottom = (1 + max) * height / 2;
-
-      context.fillStyle = "#28734f";
-      context.fillRect(x, top, 1, Math.max(1, bottom - top));
+    if (endRange.value < startRange.value) {
+      endRange.value = startRange.value;
     }
 
-    await audioContext.close();
-
-  } catch {
-    context.fillStyle = "#28734f";
-
-    for (let x = 0; x < width; x += 4) {
-      const h = 10 + Math.random() * 100;
-      context.fillRect(x, (height - h) / 2, 2, h);
+    if (startRange.value > endRange.value) {
+      startRange.value = endRange.value;
     }
-  }
-}
 
-/* =========================================================
-   VISUAL IMAGE CROP
-   ========================================================= */
+    const safeStart = getStart();
+    const safeEnd = getEnd();
 
-function createCropEditor(form) {
-  const fileInput = form.querySelector('input[type="file"]');
-  if (!fileInput) return;
+    startField.value = safeStart.toFixed(2);
+    endField.value = safeEnd.toFixed(2);
 
-  const editor = document.createElement("section");
-  editor.className = "wg-editor";
-
-  const label = document.createElement("div");
-  label.className = "wg-preview-label";
-  label.textContent = "IMAGE CROP PREVIEW — DRAG TO SELECT";
-
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-
-  const tools = document.createElement("div");
-  tools.className = "wg-crop-tools";
-
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.textContent = "Reset selection";
-
-  tools.append(reset);
-  editor.append(label, canvas, tools);
-
-  fileInput.insertAdjacentElement("afterend", editor);
-
-  const image = new Image();
-
-  let imageWidth = 0;
-  let imageHeight = 0;
-  let scale = 1;
-  let selection = null;
-  let dragging = false;
-  let pointerStart = null;
-
-  function draw() {
-    if (!imageWidth || !imageHeight) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    if (!selection) return;
-
-    const { x, y, width, height } = selection;
-
-    ctx.fillStyle = "rgba(0,0,0,.5)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.clearRect(x, y, width, height);
-    ctx.drawImage(
-      image,
-      x / scale,
-      y / scale,
-      width / scale,
-      height / scale,
-      x,
-      y,
-      width,
-      height
-    );
-
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, y, width, height);
-  }
-
-  function updateCropFields() {
-    if (!selection) return;
-
-    const x = Math.round(selection.x / scale);
-    const y = Math.round(selection.y / scale);
-    const width = Math.round(selection.width / scale);
-    const height = Math.round(selection.height / scale);
-
-    setFormValue(form, ["x", "left", "crop_x"], x);
-    setFormValue(form, ["y", "top", "crop_y"], y);
-    setFormValue(form, ["width", "crop_width"], width);
-    setFormValue(form, ["height", "crop_height"], height);
-  }
-
-  function pointerPosition(event) {
-    const rect = canvas.getBoundingClientRect();
-
-    return {
-      x: (event.clientX - rect.left) * canvas.width / rect.width,
-      y: (event.clientY - rect.top) * canvas.height / rect.height
-    };
-  }
-
-  canvas.addEventListener("pointerdown", event => {
-    if (!imageWidth) return;
-
-    dragging = true;
-    pointerStart = pointerPosition(event);
-
-    selection = {
-      x: pointerStart.x,
-      y: pointerStart.y,
-      width: 0,
-      height: 0
-    };
-
-    canvas.setPointerCapture(event.pointerId);
-    draw();
-  });
-
-  canvas.addEventListener("pointermove", event => {
-    if (!dragging || !pointerStart) return;
-
-    const current = pointerPosition(event);
-
-    selection = {
-      x: Math.min(pointerStart.x, current.x),
-      y: Math.min(pointerStart.y, current.y),
-      width: Math.abs(current.x - pointerStart.x),
-      height: Math.abs(current.y - pointerStart.y)
-    };
-
-    draw();
-  });
-
-  canvas.addEventListener("pointerup", () => {
-    if (!dragging) return;
-
-    dragging = false;
-
-    if (
-      selection &&
-      selection.width > 2 &&
-      selection.height > 2
-    ) {
-      updateCropFields();
-}
+    startLabel.textContent = "Start: " + formatEditorTime(safeStart);
+    
