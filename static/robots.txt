@@ -1,0 +1,5 @@
+
+User-agent: *
+Allow: /
+
+Sitemap: https://wolves-grab.onrender.com/sitemap.xml
