@@ -3,7 +3,7 @@
 
 /* =========================================
    WOLVES GRAB - COMPLETE MAIN JAVASCRIPT
-   Original features + integrated visual editors
+   Original features + visual editors
    ========================================= */
 
 function initWolvesGrab() {
@@ -14,6 +14,24 @@ function initWolvesGrab() {
 
   let currentMedia = null;
   let installPrompt = null;
+
+  const editorUrls = new WeakMap();
+
+  /* =========================================
+     MESSAGES
+     ========================================= */
+
+  function msg(text, error = false) {
+    const box = $("msg");
+    if (!box) return;
+
+    box.textContent = text;
+    box.className = error ? "message err" : "message";
+
+    if ($("report")) {
+      $("report").hidden = !error;
+    }
+  }
 
   /* =========================================
      EDITOR STYLES
@@ -50,15 +68,16 @@ function initWolvesGrab() {
       }
 
       .wg-audio-preview {
+        display: block;
         width: 100%;
-        margin: 8px 0;
+        margin: 12px 0;
       }
 
       .wg-editor-controls {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         margin-top: 12px;
       }
 
@@ -77,8 +96,8 @@ function initWolvesGrab() {
 
       .wg-timeline {
         position: relative;
-        height: 42px;
-        margin: 12px 0 4px;
+        height: 44px;
+        margin: 14px 0 4px;
         border-radius: 9px;
         background: #26342f;
         touch-action: pan-y;
@@ -86,7 +105,7 @@ function initWolvesGrab() {
 
       .wg-timeline-track {
         position: absolute;
-        top: 17px;
+        top: 18px;
         left: 0;
         right: 0;
         height: 8px;
@@ -96,7 +115,7 @@ function initWolvesGrab() {
 
       .wg-timeline-selected {
         position: absolute;
-        top: 17px;
+        top: 18px;
         height: 8px;
         border-radius: 10px;
         background: #55bd83;
@@ -106,7 +125,7 @@ function initWolvesGrab() {
         position: absolute;
         inset: 0;
         width: 100%;
-        height: 42px;
+        height: 44px;
         margin: 0;
         background: transparent;
         pointer-events: none;
@@ -134,15 +153,6 @@ function initWolvesGrab() {
         background: #55bd83;
         pointer-events: auto;
         cursor: ew-resize;
-      }
-
-      .wg-waveform {
-        display: block;
-        width: 100%;
-        height: 90px;
-        margin-top: 12px;
-        border-radius: 8px;
-        background: #17231e;
       }
 
       .wg-editor-hint {
@@ -182,22 +192,6 @@ function initWolvesGrab() {
     `;
 
     document.head.appendChild(style);
-  }
-
-  /* =========================================
-     MESSAGES
-     ========================================= */
-
-  function msg(text, error = false) {
-    const box = $("msg");
-    if (!box) return;
-
-    box.textContent = text;
-    box.className = error ? "message err" : "message";
-
-    if ($("report")) {
-      $("report").hidden = !error;
-    }
   }
 
   /* =========================================
@@ -566,6 +560,7 @@ function initWolvesGrab() {
     if ($("cap")) $("cap").hidden = false;
 
     const inner = $("result").querySelector(".inner");
+
     if (!inner) {
       msg("Photo gallery area could not be found.", true);
       return;
@@ -679,91 +674,28 @@ function initWolvesGrab() {
   }
 
   /* =========================================
-     FILE PROCESSING
+     FORM FIELD HELPERS
      ========================================= */
 
-  async function processForm(form, endpoint, action, filename) {
-    const fileInput = form.querySelector('input[type="file"]');
+  function setFormField(form, name, value) {
+    let field = form.elements.namedItem(name);
 
-    if (!fileInput || !fileInput.files.length) {
-      msg("Choose a file first.", true);
+    if (field && field.value !== undefined) {
+      field.value = String(value);
       return;
     }
 
-    const file = fileInput.files[0];
-    const limit = endpoint.includes("/image/") ? 20 : 100;
-
-    if (file.size > limit * 1024 * 1024) {
-      msg(
-        "File is too large. Maximum size: " + limit + " MB.",
-        true
-      );
-      return;
-    }
-
-    const button = form.querySelector('button[type="submit"]');
-
-    const formData = new FormData(form);
-    formData.set("action", action);
-
-    setBusy(button, true, "Processing...");
-    msg("Processing your file. Please wait.");
-
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        body: formData
-      });
-
-      const contentType =
-        response.headers.get("content-type") || "";
-
-      if (
-        !response.ok ||
-        contentType.includes("application/json")
-      ) {
-        let error = "Processing failed.";
-
-        try {
-          const result = await response.json();
-          error = result.error || error;
-        } catch {}
-
-        throw new Error(error);
-      }
-
-      const blob = await response.blob();
-
-      if (!blob.size) {
-        throw new Error("The server returned an empty file.");
-      }
-
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = objectUrl;
-      link.download = filename;
-
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      setTimeout(() => {
-        URL.revokeObjectURL(objectUrl);
-      }, 30000);
-
-      msg("Your processed file is ready.");
-
-    } catch (error) {
-      msg(error.message || "Processing failed.", true);
-    } finally {
-      setBusy(button, false);
-    }
+    field = document.createElement("input");
+    field.type = "hidden";
+    field.name = name;
+    field.value = String(value);
+    form.appendChild(field);
   }
 
-  /* =========================================
-     EDITOR HELPERS
-     ========================================= */
+  function getFormField(form, name) {
+    const field = form.elements.namedItem(name);
+    return field ? Number(field.value) : 0;
+  }
 
   function makeEditor(title) {
     const wrapper = document.createElement("section");
@@ -773,7 +705,6 @@ function initWolvesGrab() {
     heading.textContent = title;
 
     wrapper.appendChild(heading);
-
     return wrapper;
   }
 
@@ -793,23 +724,33 @@ function initWolvesGrab() {
     return mins + ":" + String(secs).padStart(2, "0");
   }
 
-  function hiddenField(form, name) {
-    let field = form.querySelector(
-      'input[type="hidden"][name="' + name + '"]'
-    );
+  function placeEditor(form, editor, fileInput) {
+    const parent = fileInput.parentElement;
 
-    if (!field) {
-      field = document.createElement("input");
-      field.type = "hidden";
-      field.name = name;
-      form.appendChild(field);
+    if (parent && parent !== form) {
+      parent.insertAdjacentElement("afterend", editor);
+    } else {
+      form.insertBefore(editor, form.firstChild);
     }
+  }
 
-    return field;
+  function getObjectUrl(fileInput) {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return null;
+
+    return URL.createObjectURL(file);
+  }
+
+  function rememberObjectUrl(input, url) {
+    const previous = editorUrls.get(input);
+
+    if (previous) URL.revokeObjectURL(previous);
+
+    editorUrls.set(input, url);
   }
 
   /* =========================================
-     VIDEO AND AUDIO EDITOR
+     VIDEO AND AUDIO VISUAL EDITOR
      ========================================= */
 
   function setupMediaEditor(form, type) {
@@ -843,16 +784,6 @@ function initWolvesGrab() {
 
     editor.appendChild(media);
 
-    let waveform = null;
-
-    if (!isVideo) {
-      waveform = document.createElement("canvas");
-      waveform.className = "wg-waveform";
-      waveform.width = 900;
-      waveform.height = 100;
-      editor.appendChild(waveform);
-    }
-
     const timeline = document.createElement("div");
     timeline.className = "wg-timeline";
 
@@ -863,4 +794,63 @@ function initWolvesGrab() {
     selected.className = "wg-timeline-selected";
 
     const startRange = document.createElement("input");
-    startRange.ty
+    startRange.type = "range";
+    startRange.min = "0";
+    startRange.max = "100";
+    startRange.value = "0";
+    startRange.step = "0.1";
+    startRange.setAttribute("aria-label", "Trim start");
+
+    const endRange = document.createElement("input");
+    endRange.type = "range";
+    endRange.min = "0";
+    endRange.max = "100";
+    endRange.value = "100";
+    endRange.step = "0.1";
+    endRange.setAttribute("aria-label", "Trim end");
+
+    timeline.append(
+      track,
+      selected,
+      startRange,
+      endRange
+    );
+
+    editor.appendChild(timeline);
+
+    const labels = document.createElement("div");
+    labels.className = "wg-time-labels";
+
+    const startLabel = document.createElement("span");
+    const endLabel = document.createElement("span");
+
+    labels.append(startLabel, endLabel);
+    editor.appendChild(labels);
+
+    const controls = document.createElement("div");
+    controls.className = "wg-editor-controls";
+
+    const previewButton = makeButton("Preview selection");
+    const stopButton = makeButton("Stop preview");
+
+    controls.append(previewButton, stopButton);
+    editor.appendChild(controls);
+
+    const hint = document.createElement("p");
+    hint.className = "wg-editor-hint";
+    hint.textContent =
+      "Drag the two handles to choose the section you want to keep.";
+
+    editor.appendChild(hint);
+
+    placeEditor(form, editor, fileInput);
+
+    let duration = 0;
+    let start = 0;
+    let end = 0;
+
+    function updateTimeline() {
+      if (!duration) return;
+
+      const left = (start / duration) * 100;
+      const right = (end
